@@ -7,9 +7,9 @@ use crate::core::{Base64Encodable, Footer, Header, ImplicitAssertion, ImplicitAs
 
 /// Used to build and encrypt / decrypt core PASETO tokens
 ///
-/// Given a [Payload], optional [Footer] and optional [`ImplicitAssertion`] ([V3] or [V4] only)
-/// returns an encrypted token when [Local] is specified as the purpose or a signed token when
-/// [Public] is specified
+/// Encrypts a [`Payload`] for [`Local`](crate::core::Local) tokens or signs it for
+/// [`Public`](crate::core::Public) tokens. Both support an optional [`Footer`].
+/// [`V3`](crate::core::V3) and [`V4`](crate::core::V4) also support an [`ImplicitAssertion`].
 /// # Example usage
 /// ```
 /// # #[cfg(feature = "v4_local")]
@@ -222,7 +222,7 @@ impl<'a, Version, Purpose> Paseto<'a, Version, Purpose>
 {
     /// Sets an optional [`ImplicitAssertion`] for the token
     ///
-    /// *NOTE:* Only for [V3] or [V4] tokens
+    /// *NOTE:* Only for [`V3`](crate::core::V3) or [`V4`](crate::core::V4) tokens
     ///
     /// # Example usage
     /// ```

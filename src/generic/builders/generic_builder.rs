@@ -9,10 +9,8 @@ use crate::generic::*;
 ///your own [custom claims](CustomClaim), an optional [footer](Footer) and in the case of V3/V4 tokens, an optional [implicit
 ///assertion](ImplicitAssertion).
 ///
-///The intent of the `GenericBuilder` is to allow the user to wrap basic PASETO standard
-///functionality with their own custom business rules or ergonomic API. For most users, the batteries-included
-///[paseto builder](crate::prelude::PasetoBuilder) will be all they need. More advanced cases can wrap this
-///or the [core](Paseto) struct to accomplish custom functionality.
+/// Use `GenericBuilder` for custom claim policies. Enable the `batteries_included`
+/// feature for the defaults provided by `PasetoBuilder`.
 ///
 ///# Usage
 ///

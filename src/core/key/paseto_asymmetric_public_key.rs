@@ -9,7 +9,8 @@ use std::marker::PhantomData;
 
 /// A wrapper for the public half of an asymmetric key pair
 ///
-/// [V2] and [V4] keys are created from [Key] of size 32, [V1] keys are of an arbitrary size
+/// [`V2`](crate::core::V2) and [`V4`](crate::core::V4) use a 32-byte [`Key`].
+/// [`V1`](crate::core::V1) accepts variable-length key material.
 pub struct PasetoAsymmetricPublicKey<'a, Version, Purpose> {
   version: PhantomData<Version>,
   purpose: PhantomData<Purpose>,

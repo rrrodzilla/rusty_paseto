@@ -16,7 +16,8 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 
 /// A wrapper for the private half of an asymmetric key pair (borrowed reference).
 ///
-/// [V2] and [V4] keys are created from [Key] of size 64, [V1] keys are of an arbitrary size.
+/// [`V2`](crate::core::V2) and [`V4`](crate::core::V4) use a 64-byte [`Key`].
+/// [`V1`](crate::core::V1) accepts variable-length key material.
 ///
 /// # Memory Safety Warning
 ///
@@ -29,10 +30,9 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 ///
 /// ## Recommendations
 ///
-/// 1. **Use [`Key<64>`] as the source** - The [`Key`] type implements [`Zeroize`] and clears memory on drop
-/// 2. **Consider [`PasetoAsymmetricPrivateKeyOwned`]** - An owned variant that zeroizes on drop
-/// 3. **Minimize lifetime** - Keep instances of this struct short-lived
-/// 4. **Clear source data** - Ensure the underlying key material is zeroized after use
+/// 1. **Use [`Key<64>`] for V2 and V4.** [`Key`] clears its memory on drop.
+/// 2. Keep the borrowed key short-lived.
+/// 3. Clear any raw key material after use.
 ///
 /// ## Example: Secure Usage Pattern
 ///
@@ -48,7 +48,6 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 ///
 /// This borrowed-reference design enables zero-copy operations and flexibility in key
 /// management, but places the responsibility for secure memory handling on the caller.
-/// For automatic zeroization, use [`PasetoAsymmetricPrivateKeyOwned`] instead.
 pub struct PasetoAsymmetricPrivateKey<'a, Version, Purpose> {
   version: PhantomData<Version>,
   purpose: PhantomData<Purpose>,

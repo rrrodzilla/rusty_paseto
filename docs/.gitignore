@@ -32,3 +32,6 @@ next-env.d.ts
 # OS
 .DS_Store
 Thumbs.db
+
+# pnpm-lock.yaml is the canonical lockfile.
+/package-lock.json

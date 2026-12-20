@@ -1,0 +1,5 @@
+# Next.js and Typography pin these dependencies to vulnerable versions.
+# Remove each override once its parent updates the exact pin.
+overrides:
+  'next>postcss@8.4.31': ^8.5.35
+  '@tailwindcss/typography>postcss-selector-parser@6.0.10': ^6.1.6

@@ -4,8 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-20
+
+### Security
+
+- Enforce `check_claim` and a validator for the same key in either registration
+  order. An explicitly checked claim must be present and match the expected
+  value, including when the default parser checks `exp` or `nbf`. Earlier
+  versions could accept an authentic token that failed an application's
+  authorization requirements. See [GHSA-5gv2-42f9-wxj6](https://github.com/rrrodzilla/rusty_paseto/security/advisories/GHSA-5gv2-42f9-wxj6).
+  Reported privately by Nuryudi BREAKDOWN ([@bakayaroww](https://github.com/bakayaroww)).
+- Run every validator registered through `GenericParser::extend_validation_claims`,
+  even when the key has no exact check.
+- Require `serde_json` 1.0.157 or later for JSON claim processing.
+
+### Fixed
+
+- Restore builds with `generic` enabled and `batteries_included` disabled.
+- Correct the claim validation examples and feature-specific API documentation.
+
 ### Changed
 
+- Trim unused dependencies from core-only builds.
 - Replace the obsolete Actix Identity example with a framework-neutral
   session-cookie example and remove its vulnerable web-server dependency
   graph from development and CI builds.

@@ -36,12 +36,14 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test (default features)
         run: cargo nextest run
+      - name: Test PASERK with default features
+        run: cargo nextest run --features paserk
   test:
     name: Test Suite
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        feature:
+        feature: &features
           - v1_local
           - v1_public_insecure
           - v2_local
@@ -50,6 +52,10 @@ jobs:
           - v3_public
           - v4_local
           - v4_public
+          - v2_local,paserk
+          - v2_public,paserk
+          - v4_local,paserk
+          - v4_public,paserk
     steps:
       - *checkout
       - *rust
@@ -62,15 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        feature:
-          - v1_local
-          - v1_public_insecure
-          - v2_local
-          - v2_public
-          - v3_local
-          - v3_public
-          - v4_local
-          - v4_public
+        feature: *features
     steps:
       - *checkout
       - *rust

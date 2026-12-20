@@ -49,8 +49,6 @@ pub use paserk::core::version::{K1, K2, K3, K4, PaserkVersion};
 #[cfg(any(feature = "v2", feature = "v4"))]
 pub use paserk::core::operations::pbkw::Argon2Params;
 
-use crate::core::{Key, Local, Public};
-
 /// Extension trait for converting PASETO keys to PASERK format.
 ///
 /// This trait provides methods to serialize PASETO keys as PASERK strings
@@ -101,7 +99,7 @@ pub trait FromPaserk: Sized {
 #[cfg(feature = "v4_local")]
 mod v4_local_impl {
     use super::*;
-    use crate::core::{PasetoSymmetricKey, V4};
+    use crate::core::{Key, Local, PasetoSymmetricKey, V4};
 
     impl ToPaserk for PasetoSymmetricKey<V4, Local> {
         type PaserkType = PaserkLocal<K4>;
@@ -160,7 +158,7 @@ mod v4_local_impl {
 #[cfg(feature = "v4_public")]
 mod v4_public_impl {
     use super::*;
-    use crate::core::{PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, V4};
+    use crate::core::{PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, Public, V4};
 
     impl<'a> ToPaserk for PasetoAsymmetricPublicKey<'a, V4, Public> {
         type PaserkType = PaserkPublic<K4>;
@@ -214,7 +212,7 @@ mod v4_public_impl {
 #[cfg(feature = "v2_local")]
 mod v2_local_impl {
     use super::*;
-    use crate::core::{PasetoSymmetricKey, V2};
+    use crate::core::{Key, Local, PasetoSymmetricKey, V2};
 
     impl ToPaserk for PasetoSymmetricKey<V2, Local> {
         type PaserkType = PaserkLocal<K2>;
@@ -272,7 +270,7 @@ mod v2_local_impl {
 #[cfg(feature = "v2_public")]
 mod v2_public_impl {
     use super::*;
-    use crate::core::{PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, V2};
+    use crate::core::{PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, Public, V2};
 
     impl<'a> ToPaserk for PasetoAsymmetricPublicKey<'a, V2, Public> {
         type PaserkType = PaserkPublic<K2>;
@@ -319,7 +317,7 @@ mod v2_public_impl {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, any(feature = "v2_local", feature = "v2_public", feature = "v4_local", feature = "v4_public")))]
 mod tests {
     use super::*;
 
@@ -330,7 +328,7 @@ mod tests {
     #[cfg(feature = "v4_local")]
     mod v4_local_tests {
         use super::*;
-        use crate::core::{PasetoSymmetricKey, V4};
+        use crate::core::{Key, Local, PasetoSymmetricKey, V4};
 
         #[test]
         fn test_to_paserk_string() {
@@ -438,7 +436,7 @@ mod tests {
     #[cfg(feature = "v4_public")]
     mod v4_public_tests {
         use super::*;
-        use crate::core::{PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, V4};
+        use crate::core::{Key, PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, Public, V4};
 
         #[test]
         fn test_public_key_to_paserk_string() {
@@ -533,7 +531,7 @@ mod tests {
     #[cfg(feature = "v2_local")]
     mod v2_local_tests {
         use super::*;
-        use crate::core::{PasetoSymmetricKey, V2};
+        use crate::core::{Key, Local, PasetoSymmetricKey, V2};
 
         #[test]
         fn test_to_paserk_string() {
@@ -625,7 +623,7 @@ mod tests {
     #[cfg(feature = "v2_public")]
     mod v2_public_tests {
         use super::*;
-        use crate::core::{PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, V2};
+        use crate::core::{Key, PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, Public, V2};
 
         #[test]
         fn test_public_key_to_paserk_string() {
@@ -689,7 +687,7 @@ mod tests {
     #[cfg(feature = "v4_local")]
     mod v4_pie_wrap_tests {
         use super::*;
-        use crate::core::{PasetoSymmetricKey, V4};
+        use crate::core::{Key, Local, PasetoSymmetricKey, V4};
 
         #[test]
         fn test_local_key_wrap_roundtrip() -> PaserkResult<()> {
@@ -735,7 +733,7 @@ mod tests {
     #[cfg(feature = "v4_public")]
     mod v4_secret_wrap_tests {
         use super::*;
-        use crate::core::{PasetoAsymmetricPrivateKey, V4};
+        use crate::core::{Key, PasetoAsymmetricPrivateKey, Public, V4};
 
         #[test]
         fn test_secret_key_wrap_roundtrip() -> PaserkResult<()> {
@@ -767,7 +765,7 @@ mod tests {
     #[cfg(feature = "v4_local")]
     mod v4_password_wrap_tests {
         use super::*;
-        use crate::core::{PasetoSymmetricKey, V4};
+        use crate::core::{Key, Local, PasetoSymmetricKey, V4};
 
         #[test]
         fn test_local_key_password_wrap_roundtrip() -> PaserkResult<()> {
@@ -824,7 +822,7 @@ mod tests {
     #[cfg(feature = "v4_public")]
     mod v4_secret_password_wrap_tests {
         use super::*;
-        use crate::core::{PasetoAsymmetricPrivateKey, V4};
+        use crate::core::{Key, PasetoAsymmetricPrivateKey, Public, V4};
 
         #[test]
         fn test_secret_key_password_wrap_roundtrip() -> PaserkResult<()> {
@@ -860,7 +858,7 @@ mod tests {
     #[cfg(all(feature = "v4_local", feature = "v4_public"))]
     mod v4_seal_tests {
         use super::*;
-        use crate::core::{PasetoSymmetricKey, V4};
+        use crate::core::{Key, Local, PasetoSymmetricKey, V4};
 
         /// Creates a valid Ed25519 keypair for testing.
         /// Returns (secret_key_bytes, PaserkSecret)
@@ -979,7 +977,7 @@ mod tests {
     #[cfg(all(feature = "v4_local", feature = "v2_local"))]
     mod cross_version_tests {
         use super::*;
-        use crate::core::{PasetoSymmetricKey, V2, V4};
+        use crate::core::{Key, Local, PasetoSymmetricKey, V2, V4};
 
         #[test]
         fn test_same_key_different_versions_different_paserk() {

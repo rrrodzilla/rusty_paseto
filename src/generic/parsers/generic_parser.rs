@@ -4,18 +4,15 @@ use crate::generic::*;
 use core::marker::PhantomData;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
- ///The `GenericParser` is created at compile time by specifying a PASETO version and purpose and
-///providing a key of the same version and purpose. This structure allows parsing an untrusted token string
-///and either decrypting (Local) or verifying the signtature of (Public) PASETO tokens and then
-///parsing and validating [PASETO claims](https://github.com/paseto-standard/paseto-spec/blob/master/docs/02-Implementation-Guide/04-Claims.md).
+
+/// Decrypts a local token or verifies a public token's signature before
+/// parsing and validating its [PASETO claims](https://github.com/paseto-standard/paseto-spec/blob/master/docs/02-Implementation-Guide/04-Claims.md).
+/// The key must match the parser's version and purpose.
 ///
-///The intent of the `GenericParser` is to allow the user to wrap basic PASETO standard
-///functionality with their own custom business rules or ergonomic API. For most users, the batteries-included
-///[paseto parser](crate::prelude::PasetoParser) will be all they need. More advanced cases can wrap this
-///or the [core](Paseto) struct to accomplish custom functionality.
+/// Use `GenericParser` for custom claim policies. Enable the `batteries_included`
+/// feature for the automatic time checks provided by `PasetoParser::default()`.
 ///
-///
-///# Usage
+/// # Usage
 ///
 ///```
 ///# #[cfg(all(feature = "generic", feature="v2_local"))]
@@ -57,7 +54,7 @@ use std::collections::{HashMap, HashSet};
 pub struct GenericParser<'a, 'b, Version, Purpose> {
   version: PhantomData<Version>,
   purpose: PhantomData<Purpose>,
-  claims: HashMap<String, Box<dyn erased_serde::Serialize + 'b>>,
+  exact_claims: HashMap<String, Box<dyn erased_serde::Serialize + 'b>>,
   claim_validators: ValidatorMap,
   optional_claim_validators: HashSet<String>,
   footer: Footer<'a>,
@@ -70,67 +67,59 @@ impl<'a, 'b, Version, Purpose> GenericParser<'a, 'b, Version, Purpose> {
     GenericParser::<Version, Purpose> {
       version: PhantomData::<Version>,
       purpose: PhantomData::<Purpose>,
-      claims: HashMap::new(),
+      exact_claims: HashMap::new(),
       claim_validators: HashMap::new(),
       optional_claim_validators: HashSet::new(),
       footer: Default::default(),
       implicit_assertion: Default::default(),
     }
   }
-  ///Allows adding multiple [claims](PasetoClaim) at once to be checked during parsing by passing a Hashmap of claim keys and values
+  /// Registers exact claim checks without replacing validators for the same keys.
   pub fn extend_check_claims(&mut self, value: HashMap<String, Box<dyn erased_serde::Serialize + 'b>>) -> &mut Self {
-    self.claims.extend(value);
+    self.exact_claims.extend(value);
     self
   }
- ///Allows adding multiple [validators](PasetoClaim) at once to be checked during parsing by passing a [`ValidatorMap`] of claim keys and values
+
+  /// Registers validators independently of any exact claim checks.
   pub fn extend_validation_claims(&mut self, value: ValidatorMap) -> &mut Self {
+    self.optional_claim_validators.retain(|key| !value.contains_key(key));
     self.claim_validators.extend(value);
     self
   }
 
-  #[cfg(feature = "serde")]
-  fn set_validation_claim<T: PasetoClaim + 'b + serde::Serialize>(
-    &mut self,
-    value: T,
-    validation_closure: Option<&'static ValidatorFn>,
-  ) -> &mut Self {
-    let key = value.get_key().to_string();
-    self.optional_claim_validators.remove(&key);
-    //first store the claim
-    self.claims.insert(key.clone(), Box::new(value));
-
-    //if there's a closure, then store that
-    if let Some(closure) = validation_closure {
-      self.claim_validators.insert(key, Box::new(closure));
-    }
-    self
-  }
-
+  #[cfg(feature = "batteries_included")]
   pub(crate) fn validate_optional_claim<T: PasetoClaim + 'b + serde::Serialize>(
     &mut self,
     value: T,
     validation_closure: &'static ValidatorFn,
   ) -> &mut Self {
     let key = value.get_key().to_string();
-    self.set_validation_claim(value, Some(validation_closure));
+    self.claim_validators.insert(key.clone(), Box::new(validation_closure));
     self.optional_claim_validators.insert(key);
     self
   }
- ///Allows user to pass a [`PasetoClaim`] along with a [custom function](ValidatorFn) to enable
-  ///custom validation algorithms on the claim. The claim can be a reserved claim or a custom
-  ///claim.
+
+  /// Registers a validator using the key of `value`. The validator receives the
+  /// token's claim or JSON null if absent. It replaces any previous validator
+  /// for that key and preserves any [exact check](Self::check_claim).
   #[cfg(feature = "serde")]
   pub fn validate_claim<T: PasetoClaim + 'b + serde::Serialize>(
     &mut self,
     value: T,
     validation_closure: &'static ValidatorFn,
   ) -> &mut Self {
-    self.set_validation_claim(value, Some(validation_closure))
+    let key = value.get_key().to_string();
+    self.optional_claim_validators.remove(&key);
+    self.claim_validators.insert(key, Box::new(validation_closure));
+    self
   }
- ///Verifies a passed [`PasetoClaim`] exists
+
+  /// Requires the claim to be present, non-null, and equal to the supplied value.
+  /// A [validator](Self::validate_claim) for this key must also pass, in either registration order.
   #[cfg(feature = "serde")]
   pub fn check_claim<T: PasetoClaim + 'b + serde::Serialize>(&mut self, value: T) -> &mut Self {
-    self.set_validation_claim(value, None)
+    self.exact_claims.insert(value.get_key().to_string(), Box::new(value));
+    self
   }
  /// Gets an optional [Footer] set during parser building
   pub fn get_footer(&self) -> Footer<'_> {
@@ -159,44 +148,28 @@ impl<'a, 'b, Version, Purpose> GenericParser<'a, 'b, Version, Purpose> {
   fn verify_claims(&self, token: &str) -> Result<Value, GenericParserError> {
     let json: Value = serde_json::from_str(token)?;
 
-    // here we want to traverse all of the claims to validate and verify their values
-    for (key, box_val) in &self.claims {
-      //ensure the claim exists
-      //get the raw value of the claim
-      let raw = serde_json::to_value(box_val)?;
+    // Optionality applies only to the validator. An explicit check always requires the claim.
+    for (key, validator) in &self.claim_validators {
+      match json.get(key) {
+        Some(value) => validator(key, value)?,
+        None if self.optional_claim_validators.contains(key) => continue,
+        None => validator(key, &Value::Null)?,
+      }
+    }
 
-      //now let's run any custom validation if there is any
-      if let Some(box_validator) = self.claim_validators.get(key) {
-        let validator = box_validator.as_ref();
-        match json.get(key) {
-          Some(json_value) => validator(key, json_value)?,
-          None if self.optional_claim_validators.contains(key) => continue,
-          None => validator(key, &Value::Null)?,
-        }
-      } else {
-        //otherwise, simply verify the claim exists and matches the value passed in
-        let json_value = json.get(key).unwrap_or(&Value::Null);
-        if *json_value == Value::Null {
-          return Err(PasetoClaimError::Missing(key.to_string()).into());
-        }
-
-        let raw_value = raw.get(key).unwrap_or(&Value::Null);
-        if raw_value != json_value {
-          return Err(
-            PasetoClaimError::Invalid(
-              key.to_string(),
-              raw_value
-                .as_str()
-                .ok_or_else(|| PasetoClaimError::Unexpected(key.to_string()))?
-                .into(),
-              json_value
-                .as_str()
-                .ok_or_else(|| PasetoClaimError::Unexpected(key.to_string()))?
-                .into(),
-            )
-            .into(),
-          );
-        }
+    for (key, claim) in &self.exact_claims {
+      let actual = json
+        .get(key)
+        .filter(|value| !value.is_null())
+        .ok_or_else(|| PasetoClaimError::Missing(key.clone()))?;
+      let serialized = serde_json::to_value(claim)?;
+      let expected = serialized.get(key).ok_or_else(|| PasetoClaimError::Unexpected(key.clone()))?;
+      if expected != actual {
+        let error = match (expected.as_str(), actual.as_str()) {
+          (Some(expected), Some(actual)) => PasetoClaimError::Invalid(key.clone(), expected.into(), actual.into()),
+          _ => PasetoClaimError::Unexpected(key.clone()),
+        };
+        return Err(error.into());
       }
     }
 
@@ -804,6 +777,89 @@ impl<'a, 'b> GenericParser<'a, 'b, V4, Public> {
 impl<'a, 'b, Version, Purpose> Default for GenericParser<'a, 'b, Version, Purpose> {
   fn default() -> Self {
     Self::new()
+  }
+}
+
+#[cfg(test)]
+mod claim_checks {
+  use super::*;
+  use anyhow::Result;
+
+  type Parser = GenericParser<'static, 'static, (), ()>;
+
+  fn require_string(key: &str, value: &Value) -> Result<(), PasetoClaimError> {
+    value.as_str().map(|_| ()).ok_or_else(|| PasetoClaimError::Unexpected(key.into()))
+  }
+
+  #[test]
+  fn exact_match_and_validator_are_independent_in_either_order() -> Result<()> {
+    for check_first in [true, false] {
+      let mut parser = Parser::new();
+      let expected = CustomClaim::new("color", "blue")?;
+      let marker = CustomClaim::try_from("color")?;
+      if check_first {
+        parser.check_claim(expected).validate_claim(marker, &require_string);
+      } else {
+        parser.validate_claim(marker, &require_string).check_claim(expected);
+      }
+
+      parser.verify_claims(r#"{"color":"blue"}"#)?;
+      assert!(matches!(
+        parser.verify_claims(r#"{"color":"green"}"#),
+        Err(GenericParserError::ClaimError { source: PasetoClaimError::Invalid(key, expected, actual) })
+          if key == "color" && expected == "blue" && actual == "green"
+      ));
+      assert!(parser.verify_claims("{}").is_err());
+    }
+    Ok(())
+  }
+
+  #[test]
+  fn exact_checks_require_present_non_null_values_of_the_expected_type() -> Result<()> {
+    let mut parser = Parser::new();
+    parser
+      .check_claim(CustomClaim::new("level", 7)?)
+      .validate_claim(CustomClaim::try_from("level")?, &|_, _| Ok(()));
+    parser.verify_claims(r#"{"level":7}"#)?;
+    for claims in ["{}", r#"{"level":null}"#] {
+      assert!(matches!(
+        parser.verify_claims(claims),
+        Err(GenericParserError::ClaimError { source: PasetoClaimError::Missing(key) }) if key == "level"
+      ));
+    }
+    assert!(parser.verify_claims(r#"{"level":"7"}"#).is_err());
+    assert!(parser.verify_claims(r#"{"level":8}"#).is_err());
+    Ok(())
+  }
+
+  #[test]
+  fn an_exact_match_cannot_override_a_failing_validator() -> Result<()> {
+    let mut parser = Parser::new();
+    parser
+      .validate_claim(CustomClaim::try_from("color")?, &require_string)
+      .check_claim(CustomClaim::new("color", 7)?);
+    assert!(matches!(
+      parser.verify_claims(r#"{"color":7}"#),
+      Err(GenericParserError::ClaimError { source: PasetoClaimError::Unexpected(key) }) if key == "color"
+    ));
+    Ok(())
+  }
+
+  #[test]
+  fn bulk_validators_run_with_and_without_exact_checks() -> Result<()> {
+    let mut parser = Parser::new();
+    let mut validators = ValidatorMap::new();
+    validators.insert("color".into(), Box::new(require_string));
+    parser.extend_validation_claims(validators);
+    parser.verify_claims(r#"{"color":"green"}"#)?;
+    assert!(parser.verify_claims(r#"{"color":7}"#).is_err());
+
+    let mut checks: HashMap<String, Box<dyn erased_serde::Serialize>> = HashMap::new();
+    checks.insert("color".into(), Box::new(CustomClaim::new("color", "blue")?));
+    parser.extend_check_claims(checks);
+    parser.verify_claims(r#"{"color":"blue"}"#)?;
+    assert!(parser.verify_claims(r#"{"color":"green"}"#).is_err());
+    Ok(())
   }
 }
 

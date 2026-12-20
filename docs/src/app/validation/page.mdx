@@ -10,14 +10,14 @@ rusty_paseto provides flexible claim validation through exact matching, custom v
 
 ## Automatic Validation
 
-`PasetoParser` automatically validates time-based claims:
+`PasetoParser::default()` automatically validates time-based claims.
 
 <Properties>
   <Property name="exp (Expiration)">
-    Tokens with past expiration times are rejected with `Error::Expired`
+    The default parser requires an expiration and rejects tokens at or after that time.
   </Property>
   <Property name="nbf (Not Before)">
-    Tokens used before their not-before time are rejected with `Error::NotYetValid`
+    The default parser accepts an absent `nbf` and rejects tokens used before a supplied `nbf`.
   </Property>
 </Properties>
 
@@ -35,7 +35,11 @@ let payload = PasetoParser::<V4, Local>::default()
 
 ## Exact Value Matching
 
-Use `check_claim` to require exact claim values:
+Use `check_claim` to require a non-null claim with an exact JSON value.
+When a validator also applies to the same key, both checks must pass in either
+registration order. On the default parser, an exact `exp` or `nbf` check
+requires the timestamp to match and the token to be valid at the current time.
+An exact check makes an optional claim required.
 
 ```rust
 use rusty_paseto::prelude::*;
@@ -63,59 +67,48 @@ let payload = PasetoParser::<V4, Local>::default()
 
 ## Custom Validation Functions
 
-Use `validate_claim` for complex validation logic:
+Use `validate_claim` for custom validation. Each call replaces the previous
+validator for that key, including a default time validator. An exact match
+registered with `check_claim` remains in effect.
 
 ```rust
 use rusty_paseto::prelude::*;
 
 let payload = PasetoParser::<V4, Local>::default()
-    // Check role is one of allowed values
-    .validate_claim("role", |value| {
-        value.as_str()
-            .map(|r| ["admin", "moderator", "user"].contains(&r))
-            .unwrap_or(false)
-    })
-    // Check level is at least 5
-    .validate_claim("level", |value| {
-        value.as_i64()
-            .map(|level| level >= 5)
-            .unwrap_or(false)
-    })
-    // Check permissions array contains "read"
-    .validate_claim("permissions", |value| {
-        value.as_array()
-            .map(|perms| perms.iter().any(|p| p == "read"))
-            .unwrap_or(false)
+    .validate_claim(CustomClaim::try_from("level")?, &|key, value| {
+        if value.as_u64().is_some_and(|level| level >= 5) {
+            Ok(())
+        } else {
+            Err(PasetoClaimError::CustomValidation(key.into()))
+        }
     })
     .parse(&token, &key)?;
 ```
 
-The validation function receives a `&serde_json::Value` and returns `bool`.
+The function receives the key and a `&serde_json::Value`. It returns `Ok(())` on
+success or a `PasetoClaimError` on failure. A missing claim is passed as JSON null.
+In 0.10.x, validator callbacks still require `PasetoClaimError` even though the
+type is deprecated. Convert the parser result to `rusty_paseto::Error` at the
+application boundary.
 
 ---
 
 ## Multiple Validators
 
-Chain multiple validators for comprehensive validation:
+Each tenant name must be a nonempty string. This request also requires a specific tenant.
 
 ```rust
 use rusty_paseto::prelude::*;
 
 let payload = PasetoParser::<V4, Local>::default()
-    // Standard claims
-    .expect_audience("api.myapp.com")
-    .expect_issuer("auth.myapp.com")
-
-    // Custom exact match
-    .check_claim(CustomClaim::new("tenant", "acme-corp")?)
-
-    // Custom validation
-    .validate_claim("scope", |v| {
-        v.as_str()
-            .map(|s| s.split(' ').any(|scope| scope == "read:users"))
-            .unwrap_or(false)
+    .validate_claim(CustomClaim::try_from("tenant")?, &|key, value| {
+        if value.as_str().is_some_and(|name| !name.is_empty()) {
+            Ok(())
+        } else {
+            Err(PasetoClaimError::CustomValidation(key.into()))
+        }
     })
-
+    .check_claim(CustomClaim::new("tenant", "acme-corp")?)
     .parse(&token, &key)?;
 ```
 
@@ -130,7 +123,8 @@ use rusty_paseto::{prelude::*, Error};
 
 let result = PasetoParser::<V4, Local>::default()
     .check_claim(AudienceClaim::from("expected-app"))
-    .parse(&token, &key);
+    .parse(&token, &key)
+    .map_err(Error::from);
 
 match result {
     Err(Error::InvalidClaimValue { claim, expected, actual }) => {
@@ -154,13 +148,14 @@ match result {
 Accept tokens for multiple audiences:
 
 ```rust
-let valid_audiences = ["api.myapp.com", "internal.myapp.com"];
+use rusty_paseto::prelude::*;
 
 let payload = PasetoParser::<V4, Local>::default()
-    .validate_claim("aud", |value| {
-        value.as_str()
-            .map(|aud| valid_audiences.contains(&aud))
-            .unwrap_or(false)
+    .validate_claim(AudienceClaim::default(), &|key, value| {
+        match value.as_str() {
+            Some("api.myapp.com" | "internal.myapp.com") => Ok(()),
+            _ => Err(PasetoClaimError::CustomValidation(key.into())),
+        }
     })
     .parse(&token, &key)?;
 ```
@@ -168,14 +163,19 @@ let payload = PasetoParser::<V4, Local>::default()
 ### Required vs Optional Claims
 
 ```rust
-// Required claim - parser fails if missing or invalid
-.check_claim(SubjectClaim::from("user_123"))
+use rusty_paseto::prelude::*;
 
-// Optional claim - only validate if present
-.validate_claim("optional_field", |value| {
-    // Return true if null (not present) or valid
-    value.is_null() || value.as_str().is_some()
-})
+let payload = PasetoParser::<V4, Local>::default()
+    .check_claim(SubjectClaim::from("user_123"))
+    .validate_claim(CustomClaim::try_from("nickname")?, &|key, value| {
+        // This application accepts an absent nickname or a JSON null.
+        if value.is_null() || value.is_string() {
+            Ok(())
+        } else {
+            Err(PasetoClaimError::CustomValidation(key.into()))
+        }
+    })
+    .parse(&token, &key)?;
 ```
 
 ### Type-Safe Struct Validation
@@ -188,7 +188,6 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 struct Claims {
-    sub: String,
     role: String,
     level: i32,
 }

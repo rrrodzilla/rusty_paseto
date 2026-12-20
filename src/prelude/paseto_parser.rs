@@ -94,8 +94,11 @@ impl<'a, Version, Purpose> PasetoParser<'a, Version, Purpose> {
       parser: GenericParser::default(),
     }
   }
-  /// Takes a [`PasetoClaim`] and a [`ValidatorFn`] and uses the function to validate the claim during
-  /// parsing and after decryption or signature verification.
+  /// Registers a [`ValidatorFn`] for the claim's key. The validator receives
+  /// the token's value after decryption or signature verification.
+  ///
+  /// A new validator replaces the previous validator for that key, including
+  /// a default time validator. Any [exact check](Self::check_claim) still applies.
   ///
   /// Returns a mutable reference to the parser
   ///
@@ -149,8 +152,12 @@ impl<'a, Version, Purpose> PasetoParser<'a, Version, Purpose> {
     self.parser.validate_optional_claim(value, validation_closure);
     self
   }
-  /// Takes a [`PasetoClaim`] to ensure existence of the claim and it's value during
-  /// parsing and after decryption or signature verification.
+  /// Requires the claim to be present, non-null, and equal to the supplied value.
+  ///
+  /// When the same key has a [validator](Self::validate_claim), both checks
+  /// must pass regardless of registration order. For example, checking an
+  /// exact expiration on the default parser still rejects expired tokens.
+  /// Timestamps are compared as JSON strings, including the offset.
   ///
   /// Returns a mutable reference to the parser
   ///
@@ -187,13 +194,11 @@ impl<'a, Version, Purpose> PasetoParser<'a, Version, Purpose> {
 
   /// Acknowledge that this parser may accept tokens with no `exp` claim.
   ///
-  /// By default, [`PasetoParser::default()`] rejects tokens whose `exp` claim
-  /// is missing, null, or not a string — non-expiring tokens are an
-  /// elevated risk and must be opted into explicitly. This method mirrors
-  /// [`PasetoBuilder::set_no_expiration_danger_acknowledged()`] on the
-  /// parsing side: once called, an absent `exp` is treated as a valid
-  /// non-expiring token, while a present `exp` is still parsed and
-  /// compared against the current time.
+  /// [`PasetoParser::default()`] requires a valid expiration. This method
+  /// mirrors [the builder's opt-in](crate::prelude::PasetoBuilder::set_no_expiration_danger_acknowledged)
+  /// by accepting an absent `exp`. If present, the expiration must still be
+  /// valid and in the future. An explicit [`check_claim`](Self::check_claim)
+  /// for `exp` requires the claim regardless of the order of these calls.
   ///
   /// # When to use this
   ///
@@ -334,9 +339,7 @@ impl<'a, Version, Purpose> Default for PasetoParser<'a, Version, Purpose> {
   /// * Expiration (`exp`) - Returns `PasetoClaimError::Missing("exp")` if the
   ///   claim is absent, null, or not a string, and `PasetoClaimError::Expired`
   ///   if the token has expired. To accept tokens without an `exp` claim, call
-  ///   [`PasetoParser::set_no_expiration_danger_acknowledged()`] — the parser
-  ///   side mirrors the builder's
-  ///   [`PasetoBuilder::set_no_expiration_danger_acknowledged()`].
+  ///   [`PasetoParser::set_no_expiration_danger_acknowledged()`].
   /// * Not-before (`nbf`) - When present, returns
   ///   `PasetoClaimError::UseBeforeAvailable` if the token is used before its
   ///   `nbf` time. An absent `nbf` is valid (it means "no lower bound on use").
@@ -1082,6 +1085,89 @@ impl<'a> PasetoParser<'a, V4, Public> {
   ) -> Result<T, GenericParserError> {
     let json = self.parse(token, key)?;
     serde_json::from_value(json).map_err(GenericParserError::from)
+  }
+}
+
+#[cfg(all(test, feature = "v4_local"))]
+mod time_claim_checks {
+  use crate::prelude::*;
+  use anyhow::Result;
+
+  const PAST: &str = "2000-01-01T00:00:00Z";
+  const FUTURE: &str = "2100-01-01T00:00:00Z";
+
+  #[test]
+  fn exact_times_must_match_even_within_the_validity_window() -> Result<()> {
+    let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::try_new_random()?);
+    let token = GenericBuilder::<V4, Local>::default()
+      .set_claim(ExpirationClaim::try_from(FUTURE)?)
+      .set_claim(NotBeforeClaim::try_from(PAST)?)
+      .try_encrypt(&key)?;
+
+    PasetoParser::<V4, Local>::default()
+      .check_claim(ExpirationClaim::try_from(FUTURE)?)
+      .check_claim(NotBeforeClaim::try_from(PAST)?)
+      .parse(&token, &key)?;
+    let wrong_exp = PasetoParser::<V4, Local>::default()
+      .check_claim(ExpirationClaim::try_from("2099-01-01T00:00:00Z")?)
+      .parse(&token, &key);
+    let wrong_nbf = PasetoParser::<V4, Local>::default()
+      .check_claim(NotBeforeClaim::try_from("2001-01-01T00:00:00Z")?)
+      .parse(&token, &key);
+    for (result, claim) in [(wrong_exp, "exp"), (wrong_nbf, "nbf")] {
+      assert!(matches!(
+        result,
+        Err(GenericParserError::ClaimError { source: PasetoClaimError::Invalid(key, ..) }) if key == claim
+      ));
+    }
+    Ok(())
+  }
+
+  #[test]
+  fn matching_times_must_still_pass_the_default_validators() -> Result<()> {
+    let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::try_new_random()?);
+    let expired = GenericBuilder::<V4, Local>::default()
+      .set_claim(ExpirationClaim::try_from(PAST)?)
+      .try_encrypt(&key)?;
+    let premature = GenericBuilder::<V4, Local>::default()
+      .set_claim(ExpirationClaim::try_from(FUTURE)?)
+      .set_claim(NotBeforeClaim::try_from(FUTURE)?)
+      .try_encrypt(&key)?;
+    assert!(matches!(
+      PasetoParser::<V4, Local>::default().check_claim(ExpirationClaim::try_from(PAST)?).parse(&expired, &key),
+      Err(GenericParserError::ClaimError { source: PasetoClaimError::Expired })
+    ));
+    assert!(matches!(
+      PasetoParser::<V4, Local>::default().check_claim(NotBeforeClaim::try_from(FUTURE)?).parse(&premature, &key),
+      Err(GenericParserError::ClaimError { source: PasetoClaimError::UseBeforeAvailable(_) })
+    ));
+    Ok(())
+  }
+
+  #[test]
+  fn optional_time_claims_become_required_when_checked() -> Result<()> {
+    let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::try_new_random()?);
+    let no_nbf = GenericBuilder::<V4, Local>::default()
+      .set_claim(ExpirationClaim::try_from(FUTURE)?)
+      .try_encrypt(&key)?;
+    let mut parser = PasetoParser::<V4, Local>::default();
+    parser.parse(&no_nbf, &key)?;
+    assert!(parser.check_claim(NotBeforeClaim::try_from(PAST)?).parse(&no_nbf, &key).is_err());
+
+    let no_exp = PasetoBuilder::<V4, Local>::default()
+      .set_no_expiration_danger_acknowledged()
+      .build(&key)?;
+    for check_first in [true, false] {
+      let mut parser = PasetoParser::<V4, Local>::default();
+      let expected = ExpirationClaim::try_from(FUTURE)?;
+      if check_first {
+        parser.check_claim(expected).set_no_expiration_danger_acknowledged();
+      } else {
+        parser.set_no_expiration_danger_acknowledged().check_claim(expected);
+      }
+      assert!(parser.parse(&no_exp, &key).is_err());
+    }
+    Ok(())
   }
 }
 

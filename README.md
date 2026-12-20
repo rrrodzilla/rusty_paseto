@@ -361,7 +361,11 @@ let result = CustomClaim::new("exp", "Some value");
 
 #### Checking claims
 
- Let's see how we can check particular claims exist with expected values.
+ `check_claim` requires a non-null claim with the exact JSON value you specify.
+ If a validator also applies to that key, both checks must pass in either
+ registration order. For example, an exact `exp` check on the default parser
+ requires the timestamp to match and the token to be unexpired.
+
  ```rust
  // use a default token builder with the same PASETO version and purpose
  let token = PasetoBuilder::<V4, Local>::default()

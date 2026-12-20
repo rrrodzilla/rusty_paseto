@@ -43,13 +43,15 @@ local = []
 v1_local = ["v1", "local", "core", "aes", "ctr", "chacha20", "hmac", "sha2", "blake2"]
 v2_local = ["v2", "local", "core", "blake2", "chacha20poly1305"]
 v3_local = ["v3", "local", "core", "aes", "ctr", "hmac", "sha2", "chacha20"]
-v4_local = ["v4", "local", "core", "blake2", "chacha20"]
+# Preserve the existing chacha20 feature on v1/v3. Only v4_local uses the dependency.
+chacha20 = []
+v4_local = ["v4", "local", "core", "blake2", "chacha20", "dep:chacha20"]
 v1_public_insecure = ["v1", "public", "core"]
 v2_public = ["v2", "public", "core", "ed25519-dalek", "ring/std"]
 v3_public = ["v3", "public", "core", "p384", "sha2"]
 v4_public = ["v4", "public", "core", "ed25519-dalek", "ring/std"]
 core = []
-generic = ["core", "serde", "erased-serde", "serde_json"]
+generic = ["core", "serde", "erased-serde", "serde_json", "dep:iso8601"]
 batteries_included = ["generic"]
 default = ["batteries_included", "v4_local", "v4_public"]
 paserk = ["dep:paserk"]
@@ -68,9 +70,9 @@ base64 = { version = "0.22", optional = false }
 hex = { version = "0.4", optional = false }
 serde = { version = "1.0", features = ["derive"], optional = true }
 ed25519-dalek = { version = "2.0", features = ["zeroize"], optional = true }
-serde_json = { version = "1.0", optional = true }
-thiserror = "2.0"
-iso8601 = "0.6"
+serde_json = { version = "1.0.157", optional = true }
+thiserror = "2.0.21"
+iso8601 = { version = "0.6.6", optional = true }
 erased-serde = { version = "0.4", optional = true }
 aes = { version = "0.8", optional = true }
 ctr = { version = "0.9", optional = true }
@@ -79,8 +81,6 @@ sha2 = { version = "0.10", optional = true }
 subtle = "2.6"
 zeroize = { version = "1.8", features = ["zeroize_derive"] }
 time = { version = "0.3.47", features = ["parsing", "formatting"] }
-rand_core = "0.9"
-digest = "0.10"
 paserk = { version = "0.4.0", optional = true }
 
 [lints.rust]
@@ -92,8 +92,8 @@ unwrap_used = "deny"
 expect_used = "deny"
 
 [dev-dependencies]
-anyhow = "1.0"
-serde_json = { version = "1.0" }
+anyhow = "1.0.105"
+serde_json = "1.0.157"
 primes = "0.4"
 proptest = "1.4"
 erased-serde = { version = "0.4" }

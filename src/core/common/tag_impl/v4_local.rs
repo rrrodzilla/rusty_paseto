@@ -3,8 +3,7 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 use blake2::digest::consts::U32;
 use blake2::{Blake2bMac, digest::Update};
-use blake2::digest::FixedOutput;
-use digest::KeyInit;
+use blake2::digest::{FixedOutput, KeyInit};
 use crate::core::common::PreAuthenticationEncoding;
 use crate::core::{Local, PasetoError, V4};
 

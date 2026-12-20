@@ -42,7 +42,7 @@ mod key_rotation_tests {
         let key_store = KeyStore::new();
 
         // Create a token with key-1, including the key identifier in the footer
-        let key1 = key_store.get("key-1").expect("key-1 should exist");
+        let key1 = key_store.get("key-1").ok_or("key-1 should exist")?;
         let nonce = Key::<32>::try_new_random()?;
         let nonce = PasetoNonce::<V4, Local>::from(&nonce);
 
@@ -65,18 +65,18 @@ mod key_rotation_tests {
 
         let extracted_footer = untrusted
             .footer_str()?
-            .expect("footer should be present");
+            .ok_or("footer should be present")?;
 
         // Step 2: Parse the footer to extract the key identifier
         let footer_json: serde_json::Value = serde_json::from_str(&extracted_footer)?;
         let kid = footer_json["kid"]
             .as_str()
-            .expect("kid should be a string");
+            .ok_or("kid should be a string")?;
 
         assert_eq!(kid, "key-1");
 
         // Step 3: Select the appropriate key from the key store
-        let selected_key = key_store.get(kid).expect("key should exist in store");
+        let selected_key = key_store.get(kid).ok_or("key should exist in store")?;
 
         // Step 4: Verify the token with the selected key and expected footer
         let decrypted_payload = Paseto::<V4, Local>::try_decrypt(
@@ -97,7 +97,7 @@ mod key_rotation_tests {
         let key_store = KeyStore::new();
 
         // Create a token with key-2
-        let key2 = key_store.get("key-2").expect("key-2 should exist");
+        let key2 = key_store.get("key-2").ok_or("key-2 should exist")?;
         let nonce = Key::<32>::try_new_random()?;
         let nonce = PasetoNonce::<V4, Local>::from(&nonce);
 
@@ -116,18 +116,18 @@ mod key_rotation_tests {
 
         // Use the Footer convenience method to extract the footer
         let extracted_footer =
-            Footer::try_from_token(&token)?.expect("footer should be present");
+            Footer::try_from_token(&token)?.ok_or("footer should be present")?;
 
         // Parse the footer to extract the key identifier
         let footer_json: serde_json::Value = serde_json::from_str(&extracted_footer)?;
         let kid = footer_json["kid"]
             .as_str()
-            .expect("kid should be a string");
+            .ok_or("kid should be a string")?;
 
         assert_eq!(kid, "key-2");
 
         // Select and verify with the appropriate key
-        let selected_key = key_store.get(kid).expect("key should exist in store");
+        let selected_key = key_store.get(kid).ok_or("key should exist in store")?;
 
         let decrypted_payload = Paseto::<V4, Local>::try_decrypt(
             &token,
@@ -185,7 +185,7 @@ mod key_rotation_tests {
 
         // Extract the footer
         let extracted_footer =
-            Footer::try_from_token(&token)?.expect("footer should be present");
+            Footer::try_from_token(&token)?.ok_or("footer should be present")?;
 
         assert_eq!(&extracted_footer, r#"{"kid":"key-1"}"#);
 
@@ -231,12 +231,12 @@ mod public_key_rotation_tests {
 
         // Extract footer to determine which public key to use for verification
         let extracted_footer =
-            Footer::try_from_token(&token)?.expect("footer should be present");
+            Footer::try_from_token(&token)?.ok_or("footer should be present")?;
 
         let footer_json: serde_json::Value = serde_json::from_str(&extracted_footer)?;
         let kid = footer_json["kid"]
             .as_str()
-            .expect("kid should be a string");
+            .ok_or("kid should be a string")?;
 
         assert_eq!(kid, "signing-key-1");
 

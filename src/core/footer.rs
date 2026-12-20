@@ -137,21 +137,17 @@ mod unit_tests {
   }
 
   #[test]
-  fn test_try_from_token_with_footer() {
+  fn test_try_from_token_with_footer() -> Result<(), PasetoError> {
     let token = "v4.local.payload.Zm9vdGVy"; // footer = "footer" in base64url
-    let footer_str = Footer::try_from_token(token)
-      .expect("failed to extract footer")
-      .expect("footer should be present");
-
-    assert_eq!(&footer_str, "footer");
+    assert_eq!(Footer::try_from_token(token)?.as_deref(), Some("footer"));
+    Ok(())
   }
 
   #[test]
-  fn test_try_from_token_without_footer() {
+  fn test_try_from_token_without_footer() -> Result<(), PasetoError> {
     let token = "v4.local.payload";
-    let footer_opt = Footer::try_from_token(token).expect("should not error");
-
-    assert!(footer_opt.is_none());
+    assert!(Footer::try_from_token(token)?.is_none());
+    Ok(())
   }
 
   #[test]

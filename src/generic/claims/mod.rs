@@ -43,9 +43,7 @@ mod unit_tests {
     let now = time::OffsetDateTime::now_utc().format(&Rfc3339)?;
 
     assert!(ExpirationClaim::try_from("hello").is_err());
-    let claim = ExpirationClaim::try_from(now);
-    assert!(claim.is_ok());
-    let claim = claim.unwrap();
+    let claim = ExpirationClaim::try_from(now)?;
 
     assert_eq!(claim.get_key(), "exp");
 
@@ -59,9 +57,7 @@ mod unit_tests {
     let now = time::OffsetDateTime::now_utc().format(&Rfc3339)?;
 
     assert!(NotBeforeClaim::try_from("hello").is_err());
-    let claim = NotBeforeClaim::try_from(now);
-    assert!(claim.is_ok());
-    let claim = claim.unwrap();
+    let claim = NotBeforeClaim::try_from(now)?;
 
     assert_eq!(claim.get_key(), "nbf");
 
@@ -75,9 +71,7 @@ mod unit_tests {
     let now = time::OffsetDateTime::now_utc().format(&Rfc3339)?;
 
     assert!(IssuedAtClaim::try_from("hello").is_err());
-    let claim = IssuedAtClaim::try_from(now);
-    assert!(claim.is_ok());
-    let claim = claim.unwrap();
+    let claim = IssuedAtClaim::try_from(now)?;
 
     assert_eq!(claim.get_key(), "iat");
 

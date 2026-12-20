@@ -1127,7 +1127,7 @@ mod tests {
     }
 
     #[test]
-    fn test_custom_claim_serialization() {
+    fn test_custom_claim_serialization() -> crate::Result<()> {
         let mut builder = GenericBuilder::<V4, Local>::default();
         let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::from(*b"wubbalubbadubdubwubbalubbadubdub"));
 
@@ -1138,53 +1138,55 @@ mod tests {
                 field1: "value1".to_string(),
                 field2: 42,
             },
-        ))
-            .unwrap();
+        ))?;
 
         // Add the custom claim to the builder
         builder.set_claim(custom_claim);
 
         // Build the token
-        let token = builder.try_encrypt(&key).unwrap();
+        let token = builder.try_encrypt(&key)?;
 
         // Decrypt the token and verify the values
-        let json = GenericParser::<V4, Local>::default().parse(&token, &key).unwrap();
+        let json = GenericParser::<V4, Local>::default().parse(&token, &key)?;
         assert_eq!(json["custom"]["field1"], "value1");
         assert_eq!(json["custom"]["field2"], 42);
+        Ok(())
     }
 
     #[test]
-    fn test_empty_claims() {
+    fn test_empty_claims() -> crate::Result<()> {
         let mut builder = GenericBuilder::<V4, Local>::default();
         let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::from(*b"wubbalubbadubdubwubbalubbadubdub"));
 
         // Build the token with no claims
-        let token = builder.try_encrypt(&key).unwrap();
+        let token = builder.try_encrypt(&key)?;
 
         // Decrypt the token and verify the values
-        let json = GenericParser::<V4, Local>::default().parse(&token, &key).unwrap();
-        assert!(json.as_object().unwrap().is_empty());
+        let json = GenericParser::<V4, Local>::default().parse(&token, &key)?;
+        assert_eq!(json, serde_json::json!({}));
+        Ok(())
     }
 
     #[test]
-    fn test_null_claims() {
+    fn test_null_claims() -> crate::Result<()> {
         let mut builder = GenericBuilder::<V4, Local>::default();
         let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::from(*b"wubbalubbadubdubwubbalubbadubdub"));
 
         // Create a custom claim with a null value
-        let custom_claim = CustomClaim::try_from(("custom", Value::Null)).unwrap();
+        let custom_claim = CustomClaim::try_from(("custom", Value::Null))?;
         builder.set_claim(custom_claim);
 
         // Build the token
-        let token = builder.try_encrypt(&key).unwrap();
+        let token = builder.try_encrypt(&key)?;
 
         // Decrypt the token and verify the values
-        let json = GenericParser::<V4, Local>::default().parse(&token, &key).unwrap();
-        assert_eq!(json["custom"], Value::Null);
+        let json = GenericParser::<V4, Local>::default().parse(&token, &key)?;
+        assert_eq!(json.get("custom"), Some(&Value::Null));
+        Ok(())
     }
 
     #[test]
-    fn test_nested_structures() {
+    fn test_nested_structures() -> crate::Result<()> {
         let mut builder = GenericBuilder::<V4, Local>::default();
         let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::from(*b"wubbalubbadubdubwubbalubbadubdub"));
 
@@ -1198,58 +1200,60 @@ mod tests {
                     }
                 }
             }),
-        ))
-            .unwrap();
+        ))?;
         builder.set_claim(nested_claim);
 
         // Build the token
-        let token = builder.try_encrypt(&key).unwrap();
+        let token = builder.try_encrypt(&key)?;
 
         // Decrypt the token and verify the values
-        let json = GenericParser::<V4, Local>::default().parse(&token, &key).unwrap();
+        let json = GenericParser::<V4, Local>::default().parse(&token, &key)?;
         assert_eq!(json["nested"]["level1"]["level2"]["field"], "value");
+        Ok(())
     }
 
     #[test]
-    fn test_multiple_claims() {
+    fn test_multiple_claims() -> crate::Result<()> {
         let mut builder = GenericBuilder::<V4, Local>::default();
         let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::from(*b"wubbalubbadubdubwubbalubbadubdub"));
 
         // Create multiple claims
-        builder.set_claim(CustomClaim::try_from(("claim1", "value1")).unwrap());
-        builder.set_claim(CustomClaim::try_from(("claim2", 42)).unwrap());
-        builder.set_claim(CustomClaim::try_from(("claim3", true)).unwrap());
+        builder.set_claim(CustomClaim::try_from(("claim1", "value1"))?);
+        builder.set_claim(CustomClaim::try_from(("claim2", 42))?);
+        builder.set_claim(CustomClaim::try_from(("claim3", true))?);
 
         // Build the token
-        let token = builder.try_encrypt(&key).unwrap();
+        let token = builder.try_encrypt(&key)?;
 
         // Decrypt the token and verify the values
-        let json = GenericParser::<V4, Local>::default().parse(&token, &key).unwrap();
+        let json = GenericParser::<V4, Local>::default().parse(&token, &key)?;
         assert_eq!(json["claim1"], "value1");
         assert_eq!(json["claim2"], 42);
         assert_eq!(json["claim3"], true);
+        Ok(())
     }
 
     #[test]
-    fn test_different_data_types() {
+    fn test_different_data_types() -> crate::Result<()> {
         let mut builder = GenericBuilder::<V4, Local>::default();
         let key = PasetoSymmetricKey::<V4, Local>::from(Key::<32>::from(*b"wubbalubbadubdubwubbalubbadubdub"));
 
         // Create claims with different data types
-        builder.set_claim(CustomClaim::try_from(("string", "value")).unwrap());
-        builder.set_claim(CustomClaim::try_from(("number", 12345)).unwrap());
-        builder.set_claim(CustomClaim::try_from(("boolean", true)).unwrap());
-        builder.set_claim(CustomClaim::try_from(("null", Value::Null)).unwrap());
+        builder.set_claim(CustomClaim::try_from(("string", "value"))?);
+        builder.set_claim(CustomClaim::try_from(("number", 12345))?);
+        builder.set_claim(CustomClaim::try_from(("boolean", true))?);
+        builder.set_claim(CustomClaim::try_from(("null", Value::Null))?);
 
         // Build the token
-        let token = builder.try_encrypt(&key).unwrap();
+        let token = builder.try_encrypt(&key)?;
 
         // Decrypt the token and verify the values
-        let json = GenericParser::<V4, Local>::default().parse(&token, &key).unwrap();
+        let json = GenericParser::<V4, Local>::default().parse(&token, &key)?;
         assert_eq!(json["string"], "value");
         assert_eq!(json["number"], 12345);
         assert_eq!(json["boolean"], true);
-        assert_eq!(json["null"], Value::Null);
+        assert_eq!(json.get("null"), Some(&Value::Null));
+        Ok(())
     }
 }
 

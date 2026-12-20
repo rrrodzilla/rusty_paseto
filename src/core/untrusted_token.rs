@@ -287,23 +287,25 @@ mod unit_tests {
     use super::*;
 
     #[test]
-    fn test_parse_token_with_footer() {
+    fn test_parse_token_with_footer() -> Result<(), PasetoError> {
         let token = "v4.local.payload.Zm9vdGVy"; // footer = "footer" in base64url
-        let untrusted = UntrustedToken::try_parse(token).expect("failed to parse token");
+        let untrusted = UntrustedToken::try_parse(token)?;
 
         assert_eq!(untrusted.version(), "v4");
         assert_eq!(untrusted.purpose(), "local");
         assert_eq!(untrusted.footer_base64(), Some("Zm9vdGVy"));
+        Ok(())
     }
 
     #[test]
-    fn test_parse_token_without_footer() {
+    fn test_parse_token_without_footer() -> Result<(), PasetoError> {
         let token = "v4.local.payload";
-        let untrusted = UntrustedToken::try_parse(token).expect("failed to parse token");
+        let untrusted = UntrustedToken::try_parse(token)?;
 
         assert_eq!(untrusted.version(), "v4");
         assert_eq!(untrusted.purpose(), "local");
         assert!(untrusted.footer_base64().is_none());
+        Ok(())
     }
 
     #[test]
@@ -323,80 +325,70 @@ mod unit_tests {
     }
 
     #[test]
-    fn test_footer_decoded() {
+    fn test_footer_decoded() -> Result<(), PasetoError> {
         let token = "v4.local.payload.Zm9vdGVy"; // footer = "footer" in base64url
-        let untrusted = UntrustedToken::try_parse(token).expect("failed to parse token");
+        let untrusted = UntrustedToken::try_parse(token)?;
 
-        let footer_bytes = untrusted
-            .footer_decoded()
-            .expect("failed to decode footer")
-            .expect("footer should be present");
-
-        assert_eq!(footer_bytes, b"footer");
+        assert_eq!(untrusted.footer_decoded()?.as_deref(), Some(b"footer".as_slice()));
+        Ok(())
     }
 
     #[test]
-    fn test_footer_decoded_returns_none_when_no_footer() {
+    fn test_footer_decoded_returns_none_when_no_footer() -> Result<(), PasetoError> {
         let token = "v4.local.payload";
-        let untrusted = UntrustedToken::try_parse(token).expect("failed to parse token");
+        let untrusted = UntrustedToken::try_parse(token)?;
 
-        let footer_bytes = untrusted.footer_decoded().expect("should not error");
-
-        assert!(footer_bytes.is_none());
+        assert!(untrusted.footer_decoded()?.is_none());
+        Ok(())
     }
 
     #[test]
-    fn test_footer_str() {
+    fn test_footer_str() -> Result<(), PasetoError> {
         let token = "v4.local.payload.Zm9vdGVy"; // footer = "footer" in base64url
-        let untrusted = UntrustedToken::try_parse(token).expect("failed to parse token");
+        let untrusted = UntrustedToken::try_parse(token)?;
 
-        let footer_str = untrusted
-            .footer_str()
-            .expect("failed to decode footer")
-            .expect("footer should be present");
-
-        assert_eq!(&footer_str, "footer");
+        assert_eq!(untrusted.footer_str()?.as_deref(), Some("footer"));
+        Ok(())
     }
 
     #[test]
-    fn test_footer_str_json() {
+    fn test_footer_str_json() -> Result<(), PasetoError> {
         // {"kid":"key-1"} in base64url
         let token = "v4.local.payload.eyJraWQiOiJrZXktMSJ9";
-        let untrusted = UntrustedToken::try_parse(token).expect("failed to parse token");
+        let untrusted = UntrustedToken::try_parse(token)?;
 
-        let footer_str = untrusted
-            .footer_str()
-            .expect("failed to decode footer")
-            .expect("footer should be present");
-
-        assert_eq!(&footer_str, r#"{"kid":"key-1"}"#);
+        assert_eq!(untrusted.footer_str()?.as_deref(), Some(r#"{"kid":"key-1"}"#));
+        Ok(())
     }
 
     #[test]
-    fn test_invalid_base64_in_footer() {
+    fn test_invalid_base64_in_footer() -> Result<(), PasetoError> {
         let token = "v4.local.payload.!!!invalid!!!";
-        let untrusted = UntrustedToken::try_parse(token).expect("failed to parse token");
+        let untrusted = UntrustedToken::try_parse(token)?;
 
         let result = untrusted.footer_decoded();
         assert!(result.is_err());
+        Ok(())
     }
 
     #[test]
-    fn test_all_versions() {
+    fn test_all_versions() -> Result<(), PasetoError> {
         for version in &["v1", "v2", "v3", "v4"] {
             let token = format!("{}.local.payload", version);
-            let untrusted = UntrustedToken::try_parse(&token).expect("failed to parse token");
+            let untrusted = UntrustedToken::try_parse(&token)?;
             assert_eq!(untrusted.version(), *version);
         }
+        Ok(())
     }
 
     #[test]
-    fn test_both_purposes() {
+    fn test_both_purposes() -> Result<(), PasetoError> {
         for purpose in &["local", "public"] {
             let token = format!("v4.{}.payload", purpose);
-            let untrusted = UntrustedToken::try_parse(&token).expect("failed to parse token");
+            let untrusted = UntrustedToken::try_parse(&token)?;
             assert_eq!(untrusted.purpose(), *purpose);
         }
+        Ok(())
     }
 
     #[test]
@@ -422,10 +414,11 @@ mod unit_tests {
     }
 
     #[test]
-    fn test_footer_at_max_size_accepted() {
+    fn test_footer_at_max_size_accepted() -> Result<(), PasetoError> {
         let max_footer = "A".repeat(MAX_FOOTER_SIZE);
         let token = format!("v4.local.payload.{max_footer}");
-        let untrusted = UntrustedToken::try_parse(&token).expect("should accept footer at limit");
+        let untrusted = UntrustedToken::try_parse(&token)?;
         assert!(untrusted.footer_base64().is_some());
+        Ok(())
     }
 }

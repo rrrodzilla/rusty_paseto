@@ -262,12 +262,9 @@ mod tests {
 
     #[test]
     fn test_error_is_non_exhaustive() {
-        // This test just ensures the #[non_exhaustive] attribute compiles correctly
-        // by using a wildcard pattern
-        let err = Error::Expired;
-        match err {
-            Error::Expired => {}
-            _ => {}
-        }
+        // The wildcard arm in matches! also covers future error variants.
+        let is_expired = |err: Error| matches!(err, Error::Expired);
+        assert!(is_expired(Error::Expired));
+        assert!(!is_expired(Error::MissingClaim("exp".to_owned())));
     }
 }

@@ -948,7 +948,7 @@ impl PasetoBuilder<'_, V4, Public> {
 }
 
 #[cfg(all(test, feature = "v2_local"))]
-mod paseto_builder {
+mod tests {
 
   use crate::prelude::*;
   use anyhow::Result;
@@ -962,20 +962,16 @@ mod paseto_builder {
     let key = PasetoSymmetricKey::<V2, Local>::from(Key::from(*b"wubbalubbadubdubwubbalubbadubdub"));
     let tomorrow = (time::OffsetDateTime::now_utc() + time::Duration::days(1)).format(&Rfc3339)?;
 
-    //let tomorrow = (Utc::now() + Duration::days(1)).to_rfc3339();
-
-    //create a builder, with default IssuedAtClaim
-    let expected_error = format!(
-      "{}",
-      PasetoBuilder::<V2, Local>::default()
-        .set_claim(IssuedAtClaim::try_from(tomorrow.as_str()).unwrap())
-        .set_claim(IssuedAtClaim::try_from(tomorrow.as_str()).unwrap())
-        .build(&key)
-        .unwrap_err()
-    );
+    let Err(error) = PasetoBuilder::<V2, Local>::default()
+      .set_claim(IssuedAtClaim::try_from(tomorrow.as_str())?)
+      .set_claim(IssuedAtClaim::try_from(tomorrow.as_str())?)
+      .build(&key)
+    else {
+      anyhow::bail!("a duplicate issued-at claim should be rejected");
+    };
 
     assert_eq!(
-      expected_error,
+      error.to_string(),
       "The claim 'iat' appears more than once in the top level payload json"
     );
 
@@ -989,14 +985,13 @@ mod paseto_builder {
     let key = PasetoSymmetricKey::<V2, Local>::from(Key::from(*b"wubbalubbadubdubwubbalubbadubdub"));
     let tomorrow = (time::OffsetDateTime::now_utc() + time::Duration::days(1)).format(&Rfc3339)?;
 
-    //create a builder, with default IssuedAtClaim
     let token = PasetoBuilder::<V2, Local>::default()
-      .set_claim(NotBeforeClaim::try_from(tomorrow).unwrap())
+      .set_claim(NotBeforeClaim::try_from(tomorrow)?)
       .build(&key)?;
 
-    //now let's decrypt the token and verify the values
-    //the IssuedAtClaim should exist and the date should be set to tomorrow
-    let token_error = PasetoParser::<V2, Local>::default().parse(&token, &key).err().unwrap();
+    let Err(token_error) = PasetoParser::<V2, Local>::default().parse(&token, &key) else {
+      anyhow::bail!("a token with a future not-before time should be rejected");
+    };
 
     assert!(token_error.to_string().starts_with("The token cannot be used before "));
 
@@ -1012,7 +1007,7 @@ mod paseto_builder {
 
     //create a builder, with default IssuedAtClaim
     let token = PasetoBuilder::<V2, Local>::default()
-      .set_claim(IssuedAtClaim::try_from(tomorrow.as_str()).unwrap())
+      .set_claim(IssuedAtClaim::try_from(tomorrow.as_str())?)
       .build(&key)?;
 
     //now let's decrypt the token and verify the values
@@ -1024,7 +1019,7 @@ mod paseto_builder {
           .as_str()
           .ok_or_else(|| PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.to_owned()))?;
         let tomorrow = (time::OffsetDateTime::now_utc() + time::Duration::days(1))
           .date()
           .to_string();
@@ -1058,7 +1053,7 @@ mod paseto_builder {
           .as_str()
           .ok_or_else(|| PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.to_owned()))?;
 
         let now = time::OffsetDateTime::now_utc().date().to_string();
         //the claimm should exist
@@ -1083,7 +1078,7 @@ mod paseto_builder {
 
     //create a builder, with default IssuedAtClaim
     let token = PasetoBuilder::<V2, Local>::default()
-      .set_claim(ExpirationClaim::try_from(in_4_days).unwrap())
+      .set_claim(ExpirationClaim::try_from(in_4_days)?)
       .build(&key)?;
 
     //now let's decrypt the token and verify the values
@@ -1095,7 +1090,7 @@ mod paseto_builder {
           .as_str()
           .ok_or_else(|| PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.to_owned()))?;
 
         let in_4_days = (time::OffsetDateTime::now_utc() + time::Duration::days(4))
           .date()
@@ -1130,7 +1125,7 @@ mod paseto_builder {
           .as_str()
           .ok_or_else(|| PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.to_owned()))?;
         let expires = (time::OffsetDateTime::now_utc() + time::Duration::hours(1))
           .date()
           .to_string();

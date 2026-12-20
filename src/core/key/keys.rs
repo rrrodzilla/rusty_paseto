@@ -88,6 +88,12 @@ impl<const KEYSIZE: usize> Key<KEYSIZE> {
   }
 }
 
+impl<const KEYSIZE: usize> Debug for Key<KEYSIZE> {
+  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    write!(f, "!!! KEY IS PRIVATE !!!")
+  }
+}
+
 #[cfg(test)]
 mod key_size_check_tests {
   use super::*;
@@ -111,11 +117,5 @@ mod key_size_check_tests {
     let exact = [0u8; 32];
     let result = Key::<32>::try_from(&exact[..]);
     assert!(result.is_ok());
-  }
-}
-
-impl<const KEYSIZE: usize> Debug for Key<KEYSIZE> {
-  fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-    write!(f, "!!! KEY IS PRIVATE !!!")
   }
 }

@@ -814,6 +814,8 @@ mod parsers {
 
   use crate::generic::claims::*;
   use crate::generic::*;
+  #[cfg(feature = "v2_local")]
+  use anyhow::Context;
   use anyhow::Result;
 
   #[cfg(all(test, feature="v2_public"))]
@@ -941,7 +943,8 @@ mod parsers {
       GenericParser::<V2, Local>::default()
         .check_claim(AudienceClaim::from("not the same customers"))
         .parse(&token, &key)
-        .unwrap_err()
+        .err()
+        .context("expected claim validation to fail")?
     );
 
     let expected_error_kind =
@@ -976,7 +979,7 @@ mod parsers {
 
           match val {
             "customers" => Ok(()),
-            _ => Err(PasetoClaimError::Invalid(key.to_string(), String::from("customers"), val.to_string()).into()),
+            _ => Err(PasetoClaimError::Invalid(key.to_string(), String::from("customers"), val.to_string())),
           }
         },
       )
@@ -1012,11 +1015,12 @@ mod parsers {
             let val = value.as_str().ok_or(PasetoClaimError::Unexpected(key.to_string()))?;
 
             //let's fail on purpose
-            Err(PasetoClaimError::Invalid(key.to_string(), "".to_string(), val.to_string()).into())
+            Err(PasetoClaimError::Invalid(key.to_string(), "".to_string(), val.to_string()))
           }
         )
         .parse(&token, &key)
-        .unwrap_err()
+        .err()
+        .context("expected claim validation to fail")?
     );
 
     let expected_error_kind = "The claim 'aud' failed validation.  Expected '' but received 'customers'";
@@ -1050,11 +1054,12 @@ mod parsers {
             let val = value.as_u64().ok_or(PasetoClaimError::Unexpected(key.to_string()))?;
 
             //let's fail on purpose
-            Err(PasetoClaimError::Invalid(key.to_string(), "".to_string(), val.to_string()).into())
+            Err(PasetoClaimError::Invalid(key.to_string(), "".to_string(), val.to_string()))
           }
         )
         .parse(&token, &key)
-        .unwrap_err()
+        .err()
+        .context("expected claim validation to fail")?
     );
 
     let expected_error_kind = "The claim 'seats' failed validation.  Expected '' but received '4'";
@@ -1078,7 +1083,8 @@ mod parsers {
       GenericParser::<V2, Local>::default()
         .check_claim(AudienceClaim::from("this claim doesn't exist"))
         .parse(&token, &key)
-        .unwrap_err()
+        .err()
+        .context("expected claim validation to fail")?
     );
     let expected_error_kind = "The expected claim 'aud' was not found in the payload";
 

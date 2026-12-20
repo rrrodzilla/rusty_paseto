@@ -1130,7 +1130,7 @@ mod paseto_parser_unit_tests {
   use std::convert::TryFrom;
 
   use crate::prelude::*;
-  use anyhow::Result;
+  use anyhow::{Context, Result};
   use serde_json::json;
   #[cfg(feature = "v2_local")]
   use time::format_description::well_known::Rfc3339;
@@ -1149,7 +1149,10 @@ mod paseto_parser_unit_tests {
       .build(&key)?;
     let expected_error = format!(
       "{}",
-      PasetoParser::<V2, Local>::default().parse(&token, &key).unwrap_err()
+      PasetoParser::<V2, Local>::default()
+        .parse(&token, &key)
+        .err()
+        .context("expected the time validator to reject this token")?
     );
 
     assert!(expected_error.starts_with("The token cannot be used before "));
@@ -1208,7 +1211,7 @@ mod paseto_parser_unit_tests {
       result.is_err(),
       "default parser must reject a token with no exp claim",
     );
-    let err = format!("{}", result.unwrap_err());
+    let err = result.err().context("expected a missing expiration error")?.to_string();
     assert!(
       err.contains("exp"),
       "error should mention the missing exp claim, got: {err}",
@@ -1281,7 +1284,10 @@ mod paseto_parser_unit_tests {
       .build(&key)?;
     let expected_error = format!(
       "{}",
-      PasetoParser::<V2, Local>::default().parse(&token, &key).unwrap_err()
+      PasetoParser::<V2, Local>::default()
+        .parse(&token, &key)
+        .err()
+        .context("expected the time validator to reject this token")?
     );
 
     assert_eq!(expected_error, "This token is expired");
@@ -1328,7 +1334,7 @@ mod paseto_parser_unit_tests {
     let bad_token = "v4.local.1234";
 
     //default parser
-    let json = PasetoParser::<V2, Local>::default().parse(&bad_token, &key);
+    let json = PasetoParser::<V2, Local>::default().parse(bad_token, &key);
     assert!(json.is_err());
     Ok(())
   }
@@ -1367,7 +1373,7 @@ mod paseto_parser_unit_tests {
 
     //create a builder, with default IssuedAtClaim
     let token = PasetoBuilder::<V2, Local>::default()
-      .set_claim(IssuedAtClaim::try_from(tomorrow).unwrap())
+      .set_claim(IssuedAtClaim::try_from(tomorrow)?)
       .build(&key)?;
 
     //now let's decrypt the token and verify the values
@@ -1377,7 +1383,7 @@ mod paseto_parser_unit_tests {
         //let's get the value
         let val = value.as_str().ok_or(PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.into()))?;
 
         //let tomorrow = Utc::now() + Duration::days(1);
         let tomorrow = (time::OffsetDateTime::now_utc() + time::Duration::days(1))
@@ -1411,7 +1417,7 @@ mod paseto_parser_unit_tests {
         //let's get the value
         let val = value.as_str().ok_or(PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.into()))?;
 
         //the claimm should exist
         let now = time::OffsetDateTime::now_utc().date().to_string();
@@ -1436,7 +1442,7 @@ mod paseto_parser_unit_tests {
 
     //create a builder, with default IssuedAtClaim
     let token = PasetoBuilder::<V2, Local>::default()
-      .set_claim(ExpirationClaim::try_from(in_4_days).unwrap())
+      .set_claim(ExpirationClaim::try_from(in_4_days)?)
       .build(&key)?;
 
     //now let's decrypt the token and verify the values
@@ -1446,7 +1452,7 @@ mod paseto_parser_unit_tests {
         //let's get the value
         let val = value.as_str().ok_or(PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.into()))?;
 
         //let in_4_days = Utc::now() + Duration::days(4);
         let in_4_days = (time::OffsetDateTime::now_utc() + time::Duration::days(4))
@@ -1480,7 +1486,7 @@ mod paseto_parser_unit_tests {
         //let's get the value
         let val = value.as_str().ok_or(PasetoClaimError::Unexpected(key.to_string()))?;
 
-        let datetime = iso8601::datetime(val).unwrap();
+        let datetime = iso8601::datetime(val).map_err(|_| PasetoClaimError::RFC3339Date(val.into()))?;
 
         let in_an_hour = (time::OffsetDateTime::now_utc() + time::Duration::hours(1))
           .time()

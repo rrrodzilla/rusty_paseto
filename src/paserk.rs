@@ -351,17 +351,18 @@ mod tests {
         }
 
         #[test]
-        fn test_roundtrip() {
+        fn test_roundtrip() -> PaserkResult<()> {
             let original = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
             let paserk_string = original.to_paserk_string();
 
             let parsed =
-                PasetoSymmetricKey::<V4, Local>::try_from_paserk_str(&paserk_string).unwrap();
+                PasetoSymmetricKey::<V4, Local>::try_from_paserk_str(&paserk_string)?;
 
             // Compare the underlying bytes
             assert_eq!(original.as_ref(), parsed.as_ref());
+            Ok(())
         }
 
         #[test]
@@ -396,11 +397,12 @@ mod tests {
         }
 
         #[test]
-        fn test_into_trait_conversion() {
+        fn test_into_trait_conversion() -> PaserkResult<()> {
             let paserk_string = "k4.local.d3ViYmFsdWJiYWR1YmR1Ynd1YmJhbHViYmFkdWJkdWI";
-            let paserk = PaserkLocal::<K4>::try_from(paserk_string).unwrap();
+            let paserk = PaserkLocal::<K4>::try_from(paserk_string)?;
             let key: PasetoSymmetricKey<V4, Local> = paserk.into();
             assert_eq!(key.as_ref().len(), 32);
+            Ok(())
         }
 
         #[test]
@@ -455,14 +457,15 @@ mod tests {
         }
 
         #[test]
-        fn test_public_key_roundtrip() {
+        fn test_public_key_roundtrip() -> PaserkResult<()> {
             let key_bytes = Key::<32>::from([0x42u8; 32]);
             let original = PasetoAsymmetricPublicKey::<V4, Public>::from(&key_bytes);
             let paserk_string = original.to_paserk_string();
 
             // Verify the PASERK string can be parsed back
-            let parsed = PaserkPublic::<K4>::try_from(paserk_string.as_str()).unwrap();
+            let parsed = PaserkPublic::<K4>::try_from(paserk_string.as_str())?;
             assert_eq!(original.as_ref(), parsed.as_bytes());
+            Ok(())
         }
 
         #[test]
@@ -482,14 +485,15 @@ mod tests {
         }
 
         #[test]
-        fn test_secret_key_roundtrip() {
+        fn test_secret_key_roundtrip() -> PaserkResult<()> {
             let key_bytes = Key::<64>::from([0x42u8; 64]);
             let original = PasetoAsymmetricPrivateKey::<V4, Public>::from(&key_bytes);
             let paserk_string = original.to_paserk_string();
 
             // Verify the PASERK string can be parsed back
-            let parsed = PaserkSecret::<K4>::try_from(paserk_string.as_str()).unwrap();
+            let parsed = PaserkSecret::<K4>::try_from(paserk_string.as_str())?;
             assert_eq!(original.as_ref(), parsed.as_bytes());
+            Ok(())
         }
 
         #[test]
@@ -550,16 +554,17 @@ mod tests {
         }
 
         #[test]
-        fn test_roundtrip() {
+        fn test_roundtrip() -> PaserkResult<()> {
             let original = PasetoSymmetricKey::<V2, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
             let paserk_string = original.to_paserk_string();
 
             let parsed =
-                PasetoSymmetricKey::<V2, Local>::try_from_paserk_str(&paserk_string).unwrap();
+                PasetoSymmetricKey::<V2, Local>::try_from_paserk_str(&paserk_string)?;
 
             assert_eq!(original.as_ref(), parsed.as_ref());
+            Ok(())
         }
 
         #[test]
@@ -594,11 +599,12 @@ mod tests {
         }
 
         #[test]
-        fn test_into_trait_conversion() {
+        fn test_into_trait_conversion() -> PaserkResult<()> {
             let paserk_string = "k2.local.d3ViYmFsdWJiYWR1YmR1Ynd1YmJhbHViYmFkdWJkdWI";
-            let paserk = PaserkLocal::<K2>::try_from(paserk_string).unwrap();
+            let paserk = PaserkLocal::<K2>::try_from(paserk_string)?;
             let key: PasetoSymmetricKey<V2, Local> = paserk.into();
             assert_eq!(key.as_ref().len(), 32);
+            Ok(())
         }
 
         #[test]
@@ -638,13 +644,14 @@ mod tests {
         }
 
         #[test]
-        fn test_public_key_roundtrip() {
+        fn test_public_key_roundtrip() -> PaserkResult<()> {
             let key_bytes = Key::<32>::from([0x42u8; 32]);
             let original = PasetoAsymmetricPublicKey::<V2, Public>::from(&key_bytes);
             let paserk_string = original.to_paserk_string();
 
-            let parsed = PaserkPublic::<K2>::try_from(paserk_string.as_str()).unwrap();
+            let parsed = PaserkPublic::<K2>::try_from(paserk_string.as_str())?;
             assert_eq!(original.as_ref(), parsed.as_bytes());
+            Ok(())
         }
 
         #[test]
@@ -664,13 +671,14 @@ mod tests {
         }
 
         #[test]
-        fn test_secret_key_roundtrip() {
+        fn test_secret_key_roundtrip() -> PaserkResult<()> {
             let key_bytes = Key::<64>::from([0x42u8; 64]);
             let original = PasetoAsymmetricPrivateKey::<V2, Public>::from(&key_bytes);
             let paserk_string = original.to_paserk_string();
 
-            let parsed = PaserkSecret::<K2>::try_from(paserk_string.as_str()).unwrap();
+            let parsed = PaserkSecret::<K2>::try_from(paserk_string.as_str())?;
             assert_eq!(original.as_ref(), parsed.as_bytes());
+            Ok(())
         }
     }
 
@@ -684,7 +692,7 @@ mod tests {
         use crate::core::{PasetoSymmetricKey, V4};
 
         #[test]
-        fn test_local_key_wrap_roundtrip() {
+        fn test_local_key_wrap_roundtrip() -> PaserkResult<()> {
             let key = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
@@ -692,21 +700,22 @@ mod tests {
 
             // Convert to PASERK and wrap
             let paserk = key.to_paserk();
-            let wrapped = PaserkLocalWrap::<K4, Pie>::try_wrap(&paserk, &wrapping_key).unwrap();
+            let wrapped = PaserkLocalWrap::<K4, Pie>::try_wrap(&paserk, &wrapping_key)?;
             let wrapped_string = wrapped.to_string();
 
             assert!(wrapped_string.starts_with("k4.local-wrap.pie."));
 
             // Unwrap and verify
             let parsed_wrapped =
-                PaserkLocalWrap::<K4, Pie>::try_from(wrapped_string.as_str()).unwrap();
-            let unwrapped = parsed_wrapped.try_unwrap(&wrapping_key).unwrap();
+                PaserkLocalWrap::<K4, Pie>::try_from(wrapped_string.as_str())?;
+            let unwrapped = parsed_wrapped.try_unwrap(&wrapping_key)?;
 
             assert_eq!(paserk.as_bytes(), unwrapped.as_bytes());
+            Ok(())
         }
 
         #[test]
-        fn test_wrap_wrong_key_fails() {
+        fn test_wrap_wrong_key_fails() -> PaserkResult<()> {
             let key = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
@@ -714,11 +723,12 @@ mod tests {
             let wrong_key = PaserkLocal::<K4>::from([0x43u8; 32]);
 
             let paserk = key.to_paserk();
-            let wrapped = PaserkLocalWrap::<K4, Pie>::try_wrap(&paserk, &wrapping_key).unwrap();
+            let wrapped = PaserkLocalWrap::<K4, Pie>::try_wrap(&paserk, &wrapping_key)?;
 
             // Unwrapping with wrong key should fail
             let result = wrapped.try_unwrap(&wrong_key);
             assert!(result.is_err());
+            Ok(())
         }
     }
 
@@ -728,24 +738,25 @@ mod tests {
         use crate::core::{PasetoAsymmetricPrivateKey, V4};
 
         #[test]
-        fn test_secret_key_wrap_roundtrip() {
+        fn test_secret_key_wrap_roundtrip() -> PaserkResult<()> {
             let key_bytes = Key::<64>::from([0x42u8; 64]);
             let key = PasetoAsymmetricPrivateKey::<V4, Public>::from(&key_bytes);
             let wrapping_key = PaserkLocal::<K4>::from([0x55u8; 32]);
 
             // Convert to PASERK and wrap
             let paserk = key.to_paserk();
-            let wrapped = PaserkSecretWrap::<K4, Pie>::try_wrap(&paserk, &wrapping_key).unwrap();
+            let wrapped = PaserkSecretWrap::<K4, Pie>::try_wrap(&paserk, &wrapping_key)?;
             let wrapped_string = wrapped.to_string();
 
             assert!(wrapped_string.starts_with("k4.secret-wrap.pie."));
 
             // Unwrap and verify
             let parsed_wrapped =
-                PaserkSecretWrap::<K4, Pie>::try_from(wrapped_string.as_str()).unwrap();
-            let unwrapped = parsed_wrapped.try_unwrap(&wrapping_key).unwrap();
+                PaserkSecretWrap::<K4, Pie>::try_from(wrapped_string.as_str())?;
+            let unwrapped = parsed_wrapped.try_unwrap(&wrapping_key)?;
 
             assert_eq!(paserk.as_bytes(), unwrapped.as_bytes());
+            Ok(())
         }
     }
 
@@ -759,7 +770,7 @@ mod tests {
         use crate::core::{PasetoSymmetricKey, V4};
 
         #[test]
-        fn test_local_key_password_wrap_roundtrip() {
+        fn test_local_key_password_wrap_roundtrip() -> PaserkResult<()> {
             let key = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
@@ -773,21 +784,22 @@ mod tests {
             };
 
             let paserk = key.to_paserk();
-            let wrapped = PaserkLocalPw::<K4>::try_wrap(&paserk, password, params).unwrap();
+            let wrapped = PaserkLocalPw::<K4>::try_wrap(&paserk, password, params)?;
             let wrapped_string = wrapped.to_string();
 
             assert!(wrapped_string.starts_with("k4.local-pw."));
 
             // Unwrap and verify
-            let parsed = PaserkLocalPw::<K4>::try_from(wrapped_string.as_str()).unwrap();
+            let parsed = PaserkLocalPw::<K4>::try_from(wrapped_string.as_str())?;
             // Parameters are extracted from the serialized data, but we pass dummy params
-            let unwrapped = parsed.try_unwrap(password, params).unwrap();
+            let unwrapped = parsed.try_unwrap(password, params)?;
 
             assert_eq!(paserk.as_bytes(), unwrapped.as_bytes());
+            Ok(())
         }
 
         #[test]
-        fn test_password_wrap_wrong_password_fails() {
+        fn test_password_wrap_wrong_password_fails() -> PaserkResult<()> {
             let key = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
@@ -801,10 +813,11 @@ mod tests {
             };
 
             let paserk = key.to_paserk();
-            let wrapped = PaserkLocalPw::<K4>::try_wrap(&paserk, password, params).unwrap();
+            let wrapped = PaserkLocalPw::<K4>::try_wrap(&paserk, password, params)?;
 
             let result = wrapped.try_unwrap(wrong_password, params);
             assert!(result.is_err());
+            Ok(())
         }
     }
 
@@ -814,7 +827,7 @@ mod tests {
         use crate::core::{PasetoAsymmetricPrivateKey, V4};
 
         #[test]
-        fn test_secret_key_password_wrap_roundtrip() {
+        fn test_secret_key_password_wrap_roundtrip() -> PaserkResult<()> {
             let key_bytes = Key::<64>::from([0x42u8; 64]);
             let key = PasetoAsymmetricPrivateKey::<V4, Public>::from(&key_bytes);
             let password = b"my-secret-password";
@@ -826,16 +839,17 @@ mod tests {
             };
 
             let paserk = key.to_paserk();
-            let wrapped = PaserkSecretPw::<K4>::try_wrap(&paserk, password, params).unwrap();
+            let wrapped = PaserkSecretPw::<K4>::try_wrap(&paserk, password, params)?;
             let wrapped_string = wrapped.to_string();
 
             assert!(wrapped_string.starts_with("k4.secret-pw."));
 
             // Unwrap and verify
-            let parsed = PaserkSecretPw::<K4>::try_from(wrapped_string.as_str()).unwrap();
-            let unwrapped = parsed.try_unwrap(password, params).unwrap();
+            let parsed = PaserkSecretPw::<K4>::try_from(wrapped_string.as_str())?;
+            let unwrapped = parsed.try_unwrap(password, params)?;
 
             assert_eq!(paserk.as_bytes(), unwrapped.as_bytes());
+            Ok(())
         }
     }
 
@@ -873,7 +887,7 @@ mod tests {
         }
 
         #[test]
-        fn test_seal_unseal_roundtrip() {
+        fn test_seal_unseal_roundtrip() -> PaserkResult<()> {
             let key = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
@@ -882,20 +896,21 @@ mod tests {
             let paserk = key.to_paserk();
 
             // Seal with secret key (derives public key internally)
-            let sealed = PaserkSeal::<K4>::try_seal(&paserk, &secret).unwrap();
+            let sealed = PaserkSeal::<K4>::try_seal(&paserk, &secret)?;
             let sealed_string = sealed.to_string();
 
             assert!(sealed_string.starts_with("k4.seal."));
 
             // Unseal with secret key
-            let parsed_sealed = PaserkSeal::<K4>::try_from(sealed_string.as_str()).unwrap();
-            let unsealed = parsed_sealed.try_unseal(&secret).unwrap();
+            let parsed_sealed = PaserkSeal::<K4>::try_from(sealed_string.as_str())?;
+            let unsealed = parsed_sealed.try_unseal(&secret)?;
 
             assert_eq!(paserk.as_bytes(), unsealed.as_bytes());
+            Ok(())
         }
 
         #[test]
-        fn test_seal_produces_different_output_each_time() {
+        fn test_seal_produces_different_output_each_time() -> PaserkResult<()> {
             let key = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
@@ -903,19 +918,16 @@ mod tests {
             let (secret, _) = create_test_keypair();
             let paserk = key.to_paserk();
 
-            let sealed1 = PaserkSeal::<K4>::try_seal(&paserk, &secret)
-                .unwrap()
-                .to_string();
-            let sealed2 = PaserkSeal::<K4>::try_seal(&paserk, &secret)
-                .unwrap()
-                .to_string();
+            let sealed1 = PaserkSeal::<K4>::try_seal(&paserk, &secret)?.to_string();
+            let sealed2 = PaserkSeal::<K4>::try_seal(&paserk, &secret)?.to_string();
 
             // Each seal operation uses a random ephemeral key, so outputs should differ
             assert_ne!(sealed1, sealed2);
+            Ok(())
         }
 
         #[test]
-        fn test_unseal_wrong_key_fails() {
+        fn test_unseal_wrong_key_fails() -> PaserkResult<()> {
             let key = PasetoSymmetricKey::<V4, Local>::from(Key::from(
                 b"wubbalubbadubdubwubbalubbadubdub",
             ));
@@ -924,10 +936,11 @@ mod tests {
             let wrong_secret = create_different_keypair();
 
             let paserk = key.to_paserk();
-            let sealed = PaserkSeal::<K4>::try_seal(&paserk, &secret).unwrap();
+            let sealed = PaserkSeal::<K4>::try_seal(&paserk, &secret)?;
 
             let result = sealed.try_unseal(&wrong_secret);
             assert!(result.is_err());
+            Ok(())
         }
     }
 
@@ -983,8 +996,8 @@ mod tests {
             assert!(v2_paserk.starts_with("k2.local."));
 
             // The encoded data part should be the same
-            let v4_data = v4_paserk.strip_prefix("k4.local.").unwrap();
-            let v2_data = v2_paserk.strip_prefix("k2.local.").unwrap();
+            let v4_data = v4_paserk.strip_prefix("k4.local.");
+            let v2_data = v2_paserk.strip_prefix("k2.local.");
             assert_eq!(v4_data, v2_data);
         }
 

@@ -1,4 +1,5 @@
 import nextMDX from '@next/mdx'
+import { fileURLToPath } from 'node:url'
 
 import { recmaPlugins } from './src/mdx/recma.mjs'
 import { rehypePlugins } from './src/mdx/rehype.mjs'
@@ -16,6 +17,7 @@ const withMDX = nextMDX({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   pageExtensions: ['js', 'jsx', 'ts', 'tsx', 'mdx'],
+  outputFileTracingRoot: fileURLToPath(new URL('.', import.meta.url)),
   outputFileTracingIncludes: {
     '/**/*': ['./src/app/**/*.mdx'],
   },

@@ -14,25 +14,26 @@ on:
 name: Continuous integration
 permissions:
   contents: read
+env:
+  RUSTUP_TOOLCHAIN: stable
 jobs:
   default-features:
     name: Default Features (batteries_included + v4)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions-rs/toolchain@v1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          profile: minimal
-          toolchain: stable
-          override: true
-          components: clippy
+          # A manual release must test and audit the same revision it builds.
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+      - &rust
+        name: Install Rust stable
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
       - name: Install nextest
         uses: taiki-e/install-action@nextest
       - name: Clippy (default features)
-        uses: actions-rs/cargo@v1
-        with:
-          command: clippy
-          args: -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
       - name: Test (default features)
         run: cargo nextest run
   test:
@@ -50,12 +51,8 @@ jobs:
           - v4_local
           - v4_public
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions-rs/toolchain@v1
-        with:
-          profile: minimal
-          toolchain: stable
-          override: true
+      - *checkout
+      - *rust
       - name: Install nextest
         uses: taiki-e/install-action@nextest
       - name: Run tests
@@ -75,32 +72,22 @@ jobs:
           - v4_local
           - v4_public
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions-rs/toolchain@v1
-        with:
-          profile: minimal
-          toolchain: stable
-          override: true
-          components: clippy
-      - uses: actions-rs/cargo@v1
-        with:
-          command: clippy
-          args: --no-default-features --features ${{ matrix.feature }} -- -D warnings
+      - *checkout
+      - *rust
+      - name: Run Clippy
+        run: cargo clippy --all-targets --no-default-features --features ${{ matrix.feature }} -- -D warnings
   audit:
     name: Security Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - uses: actions-rs/toolchain@v1
-        with:
-          profile: minimal
-          toolchain: stable
-          override: true
-      - run: cargo install cargo-audit
-      - uses: actions-rs/audit-check@v1.2.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - run: cargo audit
+      - *checkout
+      - *rust
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Resolve all dependencies for this library
+        run: cargo generate-lockfile
+      - name: Check dependencies against RustSec
+        run: cargo audit
 
   release:
     name: Create Release
@@ -110,28 +97,18 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: [default-features, test, clippy, audit]
     steps:
-      - uses: actions/checkout@v3
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-      - uses: actions-rs/toolchain@v1
-        with:
-          profile: minimal
-          toolchain: stable
-          override: true
-      - name: Build release binary
+      - *checkout
+      - *rust
+      - name: Build release
         run: cargo build --release
       - name: Create Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag || github.ref_name }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG_NAME="${{ github.event.inputs.tag }}"
-          else
-            TAG_NAME=${GITHUB_REF#refs/tags/}
-          fi
-          gh release create "$TAG_NAME" \
+          gh release create "$TAG_NAME" --verify-tag \
             --title "Release $TAG_NAME" \
-            --notes "See [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details." \
+            --notes "See [CHANGELOG](https://github.com/${{ github.repository }}/blob/$TAG_NAME/CHANGELOG.md) for details." \
             --draft=false \
             --prerelease=false \
             CHANGELOG.md

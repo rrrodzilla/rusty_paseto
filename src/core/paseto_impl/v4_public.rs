@@ -20,7 +20,8 @@ impl<'a> Paseto<'a, V4, Public> {
             return Err(PasetoError::IncorrectSize);
         }
 
-        let verifying_key: VerifyingKey = VerifyingKey::from_bytes(<&[u8; 32]>::try_from(public_key.as_ref())?)?;
+        let verifying_key = VerifyingKey::from_bytes(<&[u8; 32]>::try_from(public_key.as_ref())?)
+            .map_err(signature::Error::from_source)?;
 
         // Safe slicing with bounds-checked access
         let msg_len = decoded_payload.len().saturating_sub(sig_len);
@@ -30,7 +31,7 @@ impl<'a> Paseto<'a, V4, Public> {
             .ok_or(PasetoError::IncorrectSize)?;
         let sig = decoded_payload.get(msg_len..sig_end).ok_or(PasetoError::IncorrectSize)?;
 
-        let signature = Signature::try_from(sig)?;
+        let signature = Signature::try_from(sig).map_err(signature::Error::from_source)?;
         let pae = PreAuthenticationEncoding::parse(&[
             &Header::<V4, Public>::default(),
             msg,
@@ -38,10 +39,10 @@ impl<'a> Paseto<'a, V4, Public> {
             &implicit_assertion.into().unwrap_or_default(),
         ]);
 
-        // Use verify_strict() per RFC 8032 / ed25519-dalek 2.x guidance:
-        // rejects signatures with torsion components or non-canonical encodings
-        // that the lenient verify() would accept, eliminating signature malleability.
-        verifying_key.verify_strict(&pae, &signature)?;
+        // Keep strict Ed25519 verification for all public tokens.
+        verifying_key
+            .verify_strict(&pae, &signature)
+            .map_err(signature::Error::from_source)?;
 
         Ok(String::from_utf8(Vec::from(msg))?)
     }
@@ -49,13 +50,10 @@ impl<'a> Paseto<'a, V4, Public> {
     pub fn try_sign(&mut self, key: &PasetoAsymmetricPrivateKey<V4, Public>) -> Result<String, PasetoError> {
         let footer = self.footer.unwrap_or_default();
         let assertion = self.implicit_assertion.unwrap_or_default();
-        // let secret_key : SecretKey = SecretKey::try_from(key.as_ref())?;
-        let signing_key = SigningKey::from_keypair_bytes(<&[u8; 64]>::try_from(key.as_ref())?)?;
-
-        // let keypair = Keypair::from_bytes(key.as_ref())?;
+        let signing_key = SigningKey::from_keypair_bytes(<&[u8; 64]>::try_from(key.as_ref())?)
+            .map_err(signature::Error::from_source)?;
 
         let pae = PreAuthenticationEncoding::parse(&[&self.header, &self.payload, &footer, &assertion]);
-
 
         let signature = signing_key.sign(&pae);
 

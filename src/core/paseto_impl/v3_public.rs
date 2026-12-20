@@ -3,11 +3,11 @@
 use crate::core::{Footer, Header, ImplicitAssertion, Paseto, PasetoAsymmetricPrivateKey, PasetoAsymmetricPublicKey, PasetoError, Public, V3};
 use crate::core::common::{PreAuthenticationEncoding, RawPayload};
 use p384::ecdsa::{
-    signature::DigestSigner, signature::DigestVerifier, Signature, SigningKey, VerifyingKey,
+    signature::{Signer, Verifier},
+    Signature, SigningKey, VerifyingKey,
 };
-use p384::elliptic_curve::sec1::ToEncodedPoint;
+use p384::elliptic_curve::sec1::ToSec1Point;
 use p384::PublicKey;
-use sha2::Digest;
 
 const SIGNATURE_SIZE: usize = 96;
 
@@ -29,7 +29,7 @@ impl<'a> Paseto<'a, V3, Public> {
         //compress the key
         let compressed_public_key = PublicKey::from_sec1_bytes(public_key.as_ref())
             .map_err(|_| PasetoError::InvalidKey)?
-            .to_encoded_point(true);
+            .to_sec1_point(true);
 
         let verifying_key =
             VerifyingKey::from_sec1_bytes(compressed_public_key.as_ref()).map_err(|_| PasetoError::InvalidKey)?;
@@ -47,10 +47,8 @@ impl<'a> Paseto<'a, V3, Public> {
             &footer.into().unwrap_or_default(),
             &implicit_assertion.into().unwrap_or_default(),
         ]);
-        let mut msg_digest = sha2::Sha384::default();
-        msg_digest.update(&*m2);
         verifying_key
-            .verify_digest(msg_digest, &signature)
+            .verify(&m2, &signature)
             .map_err(|_| PasetoError::InvalidSignature)?;
 
         Ok(String::from_utf8(Vec::from(msg))?)
@@ -62,8 +60,8 @@ impl<'a> Paseto<'a, V3, Public> {
         let footer = self.footer.unwrap_or_default();
 
         let implicit_assertion = self.implicit_assertion.unwrap_or_default();
-        let signing_key = SigningKey::from_bytes(key.as_ref().into()).map_err(|_| PasetoError::InvalidKey)?;
-        let public_key = VerifyingKey::from(&signing_key).to_encoded_point(true);
+        let signing_key = SigningKey::from_slice(key.as_ref()).map_err(|_| PasetoError::InvalidKey)?;
+        let public_key = signing_key.verifying_key().to_sec1_point(true);
 
         let m2 = PreAuthenticationEncoding::parse(&[
             public_key.as_ref(),
@@ -72,10 +70,8 @@ impl<'a> Paseto<'a, V3, Public> {
             &footer,
             &implicit_assertion,
         ]);
-        let mut msg_digest = sha2::Sha384::new();
-        msg_digest.update(&*m2);
-        let signature: Signature = signing_key
-            .try_sign_digest(msg_digest)?;
+        // P-384's Signer and Verifier use SHA-384 on the PAE bytes.
+        let signature: Signature = signing_key.try_sign(&m2).map_err(signature::Error::from_source)?;
         let raw_payload = RawPayload::<V3, Public>::from(&self.payload, &signature.to_bytes());
         Ok(self.format_token(&raw_payload))
     }

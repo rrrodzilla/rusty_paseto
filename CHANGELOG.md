@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- Update the Ed25519 and P-384 libraries and require PASERK 0.4.1 when
+  `paserk` is enabled. These changes address
+  [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html)
+  and [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html).
+  The existing public error types and token formats are unchanged.
+
+### Fixed
+
+- Restore PASERK support when a single V2 or V4 token type is enabled.
+- Run `cargo audit` directly in CI and show dependency findings in the job
+  log. The release job still requires a successful audit.
+- Correct the declared minimum Rust version to 1.88, which the existing
+  `time` dependency already required.
+
 ## [0.10.2] - 2026-12-20
 
 ### Security

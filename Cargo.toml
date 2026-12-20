@@ -2,10 +2,9 @@
 name = "rusty_paseto"
 version = "0.10.2"
 edition = "2021"
-# MSRV: 1.85 — required by transitive dependency time-core 0.1.8 (edition2024).
-# Earlier toolchains can build older versions of this crate, but 0.10+ tracks
-# the modern dependency tree.
-rust-version = "1.85"
+# The minimum supported time release (0.3.47) requires Rust 1.88.
+rust-version = "1.88"
+
 readme = "README.md"
 authors = ["Roland Rodriguez <rolandrodriguez@gmail.com>"]
 description = "A type-driven, ergonomic alternative to JWT for secure stateless PASETO tokens."
@@ -40,14 +39,16 @@ v3 = []
 v4 = []
 public = []
 local = []
-v1_local = ["v1", "local", "core", "aes", "ctr", "chacha20", "hmac", "sha2", "blake2"]
+v1_local = ["v1", "local", "core", "aes", "ctr", "chacha20", "hmac", "sha2", "dep:sha2", "blake2"]
 v2_local = ["v2", "local", "core", "blake2", "chacha20poly1305"]
-v3_local = ["v3", "local", "core", "aes", "ctr", "hmac", "sha2", "chacha20"]
+v3_local = ["v3", "local", "core", "aes", "ctr", "hmac", "sha2", "dep:sha2", "chacha20"]
 # Preserve the existing chacha20 feature on v1/v3. Only v4_local uses the dependency.
 chacha20 = []
 v4_local = ["v4", "local", "core", "blake2", "chacha20", "dep:chacha20"]
 v1_public_insecure = ["v1", "public", "core"]
 v2_public = ["v2", "public", "core", "ed25519-dalek", "ring/std"]
+# Preserve the sha2 feature for v3_public. P-384 supplies its own SHA-384 implementation.
+sha2 = []
 v3_public = ["v3", "public", "core", "p384", "sha2"]
 v4_public = ["v4", "public", "core", "ed25519-dalek", "ring/std"]
 core = []
@@ -55,13 +56,16 @@ generic = ["core", "serde", "erased-serde", "serde_json", "dep:iso8601"]
 batteries_included = ["generic"]
 default = ["batteries_included", "v4_local", "v4_public"]
 paserk = ["dep:paserk"]
+# Keep the signature 2.x type used by the public 0.10.x errors.
+ed25519-dalek = ["dep:ed25519-dalek", "dep:signature"]
+p384 = ["dep:p384", "dep:signature"]
 
 [lib]
 doctest = true
 
 
 [dependencies]
-p384 = { version = "0.13", optional = true }
+p384 = { version = "0.14.0", optional = true }
 chacha20 = { version = "0.9", optional = true }
 blake2 = { version = "0.10", optional = true }
 chacha20poly1305 = { version = "0.10", optional = true }
@@ -69,7 +73,7 @@ ring = { version = "0.17", features = ["std"], optional = false }
 base64 = { version = "0.22", optional = false }
 hex = { version = "0.4", optional = false }
 serde = { version = "1.0", features = ["derive"], optional = true }
-ed25519-dalek = { version = "2.0", features = ["zeroize"], optional = true }
+ed25519-dalek = { version = "3.0.0", features = ["zeroize"], optional = true }
 serde_json = { version = "1.0.157", optional = true }
 thiserror = "2.0.21"
 iso8601 = { version = "0.6.6", optional = true }
@@ -81,7 +85,8 @@ sha2 = { version = "0.10", optional = true }
 subtle = "2.6"
 zeroize = { version = "1.8", features = ["zeroize_derive"] }
 time = { version = "0.3.47", features = ["parsing", "formatting"] }
-paserk = { version = "0.4.0", optional = true }
+paserk = { version = "0.4.1", optional = true }
+signature = { version = "2", features = ["std"], optional = true }
 
 [lints.rust]
 unsafe_code = "forbid"

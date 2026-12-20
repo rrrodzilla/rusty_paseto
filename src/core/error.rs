@@ -40,20 +40,20 @@ pub enum PasetoError {
     source: ring::error::Unspecified,
   },
   #[cfg(feature = "ed25519-dalek")]
-  ///An RSA cipher error
+  /// An Ed25519 error. The historical variant name is retained for compatibility.
   #[error("An unspecified cipher error occurred")]
   RsaCipher {
-    ///An RSA cipher error
+    /// The signature 2.x error type exposed by the 0.10.x API.
     #[from]
-    source: ed25519_dalek::ed25519::Error,
+    source: signature::Error,
   },
   #[cfg(feature = "p384")]
-  ///An ECSDA cipher error
+  /// An ECDSA signing error.
   #[error("An unspecified ECSDA error occurred")]
   ECSDAError {
-    ///An ECSDA cipher error
+    /// The signature 2.x error type exposed by the 0.10.x API.
     #[from]
-    source: p384::ecdsa::Error,
+    source: signature::Error,
   },
   #[cfg(feature = "blake2")]
   ///An RSA cipher error
